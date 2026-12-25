@@ -1,0 +1,75 @@
+/**
+ * `npm run desplegar`: publica el sistema en Cloudflare y Neon, con sus planes gratis.
+ * La primera vez prepara la base, abre el navegador para conectar Cloudflare y crea lo que falta. Después solo sube la versión nueva.
+ */
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { RAIZ } from './conexion.ts'
+import { cargarEjemplo, clavesNuevas, DUENO } from './ejemplo.ts'
+import { prepararBase, preguntar } from './preparar.ts'
+
+const TEMPORAL = path.join(RAIZ, '.wrangler')
+const SECRETOS = path.join(TEMPORAL, 'secretos.json')
+const SALIDA = path.join(TEMPORAL, 'salida.ndjson')
+
+function wrangler(argumentos: string[], callado = false) {
+  return spawnSync(process.execPath, [path.join(RAIZ, 'node_modules/wrangler/bin/wrangler.js'), ...argumentos], {
+    cwd: RAIZ,
+    stdio: callado ? 'ignore' : 'inherit',
+    env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: SALIDA, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' },
+  }).status === 0
+}
+
+function terminar(mensaje: string): never {
+  console.error(`\n${mensaje}`)
+  process.exit(1)
+}
+
+console.log('\n1 de 3. Base de datos')
+const base = await prepararBase()
+const [[usuarios]] = await base.consultar('select count(*) from app.usuarios')
+if (usuarios === '0') {
+  const respuesta = await preguntar('¿Cargar el predio inventado, para enseñar el sistema? (s/n): ')
+  if (/^s/i.test(respuesta)) {
+    const claves = clavesNuevas()
+    await cargarEjemplo(base, claves)
+    appendFileSync(path.join(RAIZ, '.env'), `# Tu cuenta en la demostración, con permiso de guardar: ${DUENO.correo} / ${claves.dueno}\n`)
+    console.log(`Datos cargados. Tu cuenta con permiso de guardar: ${DUENO.correo}, clave ${claves.dueno} (también quedó en .env).`)
+  } else console.log('La base queda vacía. Al terminar corre `npm run dueno` para crear la primera cuenta.')
+}
+await base.cerrar()
+
+console.log('\n2 de 3. Cuenta de Cloudflare')
+mkdirSync(TEMPORAL, { recursive: true })
+if (!wrangler(['whoami', '--json'], true) && !wrangler(['login'])) terminar('No se pudo conectar tu cuenta de Cloudflare. Vuelve a correr `npm run desplegar`.')
+console.log('Conectada.')
+
+console.log('\n3 de 3. Publicación')
+rmSync(SALIDA, { force: true })
+writeFileSync(SECRETOS, JSON.stringify({ BASE: process.env.BASE }))
+const publicado = wrangler(['deploy', '--secrets-file', SECRETOS])
+rmSync(SECRETOS, { force: true })
+if (!publicado) terminar('No se publicó. Lee el mensaje de arriba, corrígelo y vuelve a correr `npm run desplegar`.')
+
+/** La dirección pública, que wrangler deja escrita en su archivo de salida. */
+function leerSitio() {
+  if (!existsSync(SALIDA)) return
+  const lineas = readFileSync(SALIDA, 'utf8').split('\n').filter(Boolean)
+  const publicaciones = lineas.map((l) => JSON.parse(l) as { type: string; targets?: string[] }).filter((l) => l.type === 'deploy')
+  const destino = publicaciones.at(-1)?.targets?.find((t) => t.includes('workers.dev'))
+  return destino && (destino.startsWith('http') ? destino : `https://${destino}`)
+}
+
+const sitio = leerSitio()
+if (!sitio) {
+  console.log('\nPublicado. La dirección está arriba, en la línea que termina en workers.dev.')
+  process.exit(0)
+}
+// Una dirección nueva tarda un poco en responder.
+let responde = false
+for (let i = 0; i < 20 && !responde; i++) {
+  responde = await fetch(`${sitio}/api/catalogo`).then((r) => r.ok, () => false)
+  if (!responde) await new Promise((r) => setTimeout(r, 3000))
+}
+console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y ábrela; si sigue igual, revisa \`npx wrangler tail\`.`)

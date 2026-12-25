@@ -1,0 +1,206 @@
+/* Los colores salen del predio: cielo de mediodía, sol, asfalto y el rojo de un rótulo de precio. */
+:root {
+  color-scheme: light dark;
+  --pagina: light-dark(#ffffff, #15191d);
+  --tinta: light-dark(#1b2025, #f0f3f4);
+  --tenue: light-dark(#525c65, #a8b3bb);
+  --linea: light-dark(#d5dbdf, #343c43);
+  --tarjeta: light-dark(#ffffff, #1e2429);
+  --cielo-alto: light-dark(#1ba3c6, #0c2a38);
+  --cielo-bajo: light-dark(#b4e5ec, #34626f);
+  --cielo-tinta: light-dark(#04252f, #eef9fb);
+  --tarima: light-dark(#d9f0f4, #24404a);
+  --asfalto: light-dark(#474e55, #22272c);
+  --sol: #ffc928;
+  --rojo: light-dark(#c9261f, #ff7466);
+  --boton: #c9261f;
+  --titulos: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --margen: max(5vw, 16px);
+}
+
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0;
+  background: var(--pagina);
+  color: var(--tinta);
+  font: 16px/1.5 Barlow, system-ui, sans-serif;
+  overflow-x: clip;
+}
+h1, h2, h3, p, ul, dl, dd, figure, blockquote { margin: 0; }
+h1, h2, h3, .precio, .rotulo, .cuota strong { font-family: var(--titulos); font-weight: 700; line-height: 1.05; }
+h2 { font-size: clamp(28px, 3.4vw, 38px); text-wrap: balance; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; border-radius: 4px; }
+.nota { color: var(--tenue); font-size: 14px; }
+
+/* Botones y campos */
+.boton {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 22px; border: 0; border-radius: 6px;
+  background: var(--boton); color: #fff; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.boton:hover { background: #a91c16; }
+select, input[type='search'] {
+  width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 6px;
+  background: var(--tarjeta); color: var(--tinta); font-size: 16px;
+}
+input[type='range'] { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--boton); cursor: pointer; }
+select { cursor: pointer; }
+
+/* Portada: la primera fila del predio */
+.portada { background: linear-gradient(var(--cielo-alto), var(--cielo-bajo) 78%); color: var(--cielo-tinta); position: relative; overflow: hidden; }
+.barra { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 100px var(--margen) 0; position: relative; z-index: 2; }
+.rotulo { font-size: 30px; }
+.horario { text-align: right; font-size: 15px; line-height: 1.4; }
+.titular { padding: 22px var(--margen) 0; position: relative; z-index: 2; }
+h1 { font-size: clamp(38px, 5.6vw, 60px); }
+.titular p { margin-top: 8px; font-size: 17px; max-width: 64ch; }
+.escena { position: relative; padding-top: clamp(36px, 6vw, 84px); }
+.adornos { position: absolute; inset: 0 0 auto; width: 100%; height: 110px; z-index: 1; }
+.paisaje { position: absolute; inset: auto 0 74px; width: 100%; height: clamp(200px, 26vw, 300px); }
+.lejano { fill: light-dark(#86c6d6, #1f4a59); }
+.cercano { fill: light-dark(#4d9fb6, #16394a); }
+.cercano-luz { fill: light-dark(#6cb5c8, #1d4657); }
+.colina { fill: light-dark(#5fa46f, #1d4636); }
+.humo { fill: light-dark(#ffffff, #5c818d); opacity: 0.75; }
+.suelo {
+  position: absolute; inset: auto 0 0; height: 92px; background: var(--asfalto);
+  border-top: 5px solid light-dark(#c9cfd3, #3a4249);
+}
+.primera-fila {
+  position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+  list-style: none; padding: 0 max(3vw, 10px) 14px; max-width: 1400px; margin-inline: auto;
+}
+.primera-fila a { display: block; text-decoration: none; color: #fff; text-align: center; font-size: 15px; line-height: 1.3; }
+.primera-fila svg { display: block; width: 100%; height: auto; overflow: visible; transition: transform 0.25s ease; }
+.primera-fila a:hover svg { transform: translateY(-5px); }
+.primera-fila span { display: block; margin-top: 4px; }
+.primera-fila b { font-weight: 600; }
+.pintado { font: 400 25px Knewave, 'Arial Black', sans-serif; fill: #fff8d8; stroke: #0c1218; stroke-width: 3px; stroke-opacity: 0.45; paint-order: stroke; }
+
+/* Filtros */
+.franja { background: var(--sol); color: #1b2025; padding: 16px var(--margen); }
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; max-width: 1240px; margin-inline: auto; }
+.filtros label span { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.filtros select, .filtros input[type='search'] { background: #fff; color: #1b2025; border-color: #1b202540; color-scheme: light; }
+.filtros :focus-visible { outline-color: #1b2025; }
+.buscar { flex: 1 1 220px; }
+.mas { display: contents; }
+.mas label { flex: 1 1 132px; }
+.mas .hasta { flex: 1.4 1 170px; }
+.mas .ordenar { flex: 1.5 1 196px; }
+.alternar { display: none; }
+.quitar, .alternar { min-height: 44px; padding: 0 14px; border: 1px solid #1b2025; border-radius: 6px; background: transparent; font-weight: 600; cursor: pointer; }
+
+/* Lista */
+.lista { padding: 26px var(--margen) 56px; max-width: calc(1240px + 10vw); margin-inline: auto; }
+.conteo { font-weight: 600; margin-bottom: 14px; }
+.cuadricula { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr)); gap: 26px 20px; }
+.tarjeta { position: relative; }
+.imagen { border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; }
+.dibujada {
+  display: flex; align-items: flex-end; padding: 0 5% 5.5%;
+  background: linear-gradient(var(--tarima) 72%, light-dark(#b9c1c7, #39424a) 72%);
+}
+.dibujada svg { width: 100%; height: auto; }
+.fotos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+.fotos img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
+.tarjeta h3 { font-size: 23px; margin-top: 10px; }
+.tarjeta h3 a { text-decoration: none; }
+.tarjeta h3 a::after { content: ''; position: absolute; inset: 0; }
+.tarjeta:hover h3 a { text-decoration: underline; text-underline-offset: 3px; }
+.datos { color: var(--tenue); font-size: 15px; }
+.precio { color: var(--rojo); font-size: 28px; margin-top: 4px; }
+.etiqueta { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 4px; background: #1b2025; color: #fff; font-size: 14px; font-weight: 600; }
+.etiqueta.nueva { background: var(--sol); color: #1b2025; }
+.vendido .imagen { filter: grayscale(1); opacity: 0.55; }
+.vendido .precio { color: var(--tenue); text-decoration: line-through; }
+.vacio { padding: 48px 0; font-size: 18px; text-align: center; }
+main > .vacio { padding-inline: var(--margen); }
+
+/* Ficha del carro */
+.ficha { width: min(980px, 100vw); max-width: none; max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 0; border-radius: 10px; background: var(--pagina); color: var(--tinta); }
+.ficha::backdrop { background: rgb(8 14 18 / 0.72); }
+.ficha-cuerpo { position: relative; display: grid; grid-template: 'galeria detalle' auto 'cuotas detalle' 1fr / minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px 30px; padding: 28px; }
+.galeria { grid-area: galeria; }
+.detalle { grid-area: detalle; }
+.cerrar { position: absolute; top: 12px; right: 12px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--tinta); cursor: pointer; }
+.cerrar svg { width: 20px; fill: none; stroke: var(--pagina); stroke-width: 3; stroke-linecap: round; vertical-align: middle; }
+.galeria .nota { margin-top: 8px; }
+.detalle h2 { padding-right: 48px; }
+.detalle .precio { font-size: 38px; margin-block: 6px 10px; }
+.detalle .boton { width: 100%; margin-top: 18px; }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin-top: 16px; }
+dt { color: var(--tenue); font-size: 14px; }
+dd { font-weight: 600; }
+.cuotas { grid-area: cuotas; align-self: start; padding-top: 18px; border-top: 1px solid var(--linea); display: grid; gap: 10px; }
+.cuotas label span { display: block; font-size: 15px; }
+.cuota strong { font-size: 28px; }
+
+/* Pie */
+footer { background: var(--asfalto); color: #fff; padding: 36px var(--margen); display: flex; flex-wrap: wrap; gap: 16px 40px; justify-content: space-between; align-items: flex-end; }
+footer .nota { color: #d5dbdf; }
+
+/* De noche: una sola paleta oscura para todos. La luz sale de los focos y de los silvines. */
+:root[data-tema='noche'] {
+  color-scheme: dark;
+  --pagina: #0b0f16;
+  --tinta: #f1efe9;
+  --tenue: #a9b0bd;
+  --linea: #262e3c;
+  --tarjeta: #141a25;
+  --cielo-alto: #070a12;
+  --cielo-bajo: #1d2b45;
+  --cielo-tinta: #f6f3ec;
+  --tarima: #1a2435;
+  --asfalto: #10141b;
+  --sol: #f2b84b;
+  --rojo: #f2b84b;
+  --boton: #f2b84b;
+}
+.foco { fill: #ffe6ad; filter: drop-shadow(0 0 4px #ffd27a) drop-shadow(0 0 12px #ffb63d); }
+[data-tema='noche'] .lejano { fill: #17233a; }
+[data-tema='noche'] .cercano { fill: #101a2c; }
+[data-tema='noche'] .cercano-luz { fill: #16233a; }
+[data-tema='noche'] .colina { fill: #0c1420; }
+[data-tema='noche'] .humo { fill: #3a475f; }
+[data-tema='noche'] .silvin { fill: #fff6dc; filter: drop-shadow(0 0 5px #ffe9b8) drop-shadow(0 0 12px #ffe9b8); }
+[data-tema='noche'] .boton { color: #1a1206; }
+[data-tema='noche'] .boton:hover { background: #ffd27a; }
+[data-tema='noche'] .franja { background: #141a25; color: var(--tinta); border-block: 1px solid var(--linea); }
+[data-tema='noche'] .filtros select, [data-tema='noche'] .filtros input[type='search'] { background: #0b0f16; color: var(--tinta); border-color: #3a4457; color-scheme: dark; }
+[data-tema='noche'] .filtros :focus-visible { outline-color: var(--sol); }
+[data-tema='noche'] .quitar, [data-tema='noche'] .alternar { background: transparent; border-color: var(--sol); color: var(--tinta); }
+[data-tema='noche'] .etiqueta { background: #0b0f16e0; }
+[data-tema='noche'] .etiqueta.nueva { background: var(--sol); color: #1a1206; }
+[data-tema='noche'] .cerrar { background: #2b3547; }
+[data-tema='noche'] .cerrar svg { stroke: #fff; }
+
+@media (max-width: 860px) {
+  .primera-fila { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .primera-fila li:nth-child(4) { display: none; }
+}
+
+@media (max-width: 720px) {
+  .ficha { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+  .ficha-cuerpo { grid-template: 'galeria' 'detalle' 'cuotas' / minmax(0, 1fr); gap: 18px; padding: 16px 16px 32px; }
+  .alternar { display: block; background: #fff; }
+  .mas { display: none; }
+  .mas.abierto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .mas .hasta { grid-column: 1 / -1; order: 5; }
+}
+
+@media (max-width: 560px) {
+  .barra { padding-top: 88px; }
+  .horario { font-size: 14px; }
+  .rotulo { font-size: 26px; }
+  .primera-fila { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .primera-fila li:nth-child(3) { display: none; }
+  .primera-fila a { font-size: 14px; }
+  .buscar { flex-basis: 150px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+.wrangler
+.datos
+.dev.vars
+.env
+*.tsbuildinfo
+respaldos
+*.csv
+!plantilla-*.csv
+.tanstack

@@ -1,0 +1,407 @@
+/**
+ * Lo que las pantallas le piden a la API: totales ya calculados y listas paginadas.
+ * Las reglas y las cuentas viven en la base de datos (base/002_funciones.sql).
+ */
+
+import type { FaseReporte, Filtros, FiltrosClientes, FiltrosInventario } from '@/lib/filtros'
+import type { DatosCliente } from '@/lib/validar'
+import { ErrorApi, llamar } from './cliente'
+import {
+  DIAS_ALERTA,
+  etiquetaGasto,
+  type Cambio,
+  type Carroceria,
+  type Cliente,
+  type Fase,
+  type FichaTecnica,
+  type FormaPago,
+  type Gasto,
+  type Modalidad,
+  type Nota,
+  type Rol,
+  type TipoGasto,
+  type Usuario,
+  type Vehiculo,
+} from './tipos'
+
+// ------------------------------------------------------------------ Sesión
+
+export interface Sesion extends Usuario {
+  predio: string
+  /** El sistema tiene datos de ejemplo */
+  ejemplo: boolean
+}
+
+/** Quién está en el panel, o null si hay que entrar. */
+export async function getYo(): Promise<Sesion | null> {
+  try {
+    return await llamar<Sesion>('yo')
+  } catch (e) {
+    if (e instanceof ErrorApi && e.estado === 401) return null
+    throw e
+  }
+}
+export const entrar = (correo: string, clave: string) => llamar<Usuario>('entrar', { correo, clave })
+export const salir = () => llamar('salir')
+export const cambiarClave = (actual: string, nueva: string) => llamar('cambiar_clave', { actual, nueva })
+
+// ------------------------------------------------------------------ Resumen
+
+export interface Totales {
+  /** Dinero que entró por autos vendidos */
+  ventas: number
+  /** Compras de autos + todos los demás gastos */
+  gastos: number
+  /** Lo pagado por los autos: al comprarlos o, en consignación, al venderlos */
+  compras: number
+  otrosGastos: number
+  /** Ventas menos el costo total de los autos vendidos */
+  ganancia: number
+  vendidos: number
+  /** Costo total (compra + gastos) de los autos vendidos */
+  costoVendidos: number
+  /** Autos propios comprados: los de consignación no se compran */
+  comprados: number
+}
+
+export interface FilaVendido {
+  id: string
+  nombre: string
+  placa: string
+  fecha: number
+  precio: number
+  costo: number
+  ganancia: number
+  dias: number
+}
+
+export interface FilaSinVender {
+  id: string
+  nombre: string
+  placa: string
+  fase: Fase
+  dias: number
+  costo: number
+}
+
+interface GastoDeTipo {
+  clave: TipoGasto | 'compra'
+  etiqueta: string
+  monto: number
+}
+
+export interface ResumenData {
+  periodo: { rango: Filtros['rango']; desde: number; hasta: number; comparacion: string }
+  actual: Totales
+  anterior: Totales
+  /** Mes a mes; si el período es corto, se completan los últimos 6 meses */
+  meses: { mes: number; ganancia: number; compras: number; otrosGastos: number; vendidos: number }[]
+  mesesExtendidos: boolean
+  gastosPorTipo: GastoDeTipo[]
+  masRentables: FilaVendido[]
+  menosRentables: FilaVendido[]
+  sinVender: {
+    /** Dinero que puso el predio: lo acordado en consignación no cuenta */
+    invertido: number
+    unidades: number
+    enPreparacion: number
+    aLaVenta: number
+    atrasados: { unidades: number; invertido: number }
+    listaAtrasados: FilaSinVender[]
+  }
+}
+
+const conEtiqueta = <T extends { gastosPorTipo: GastoDeTipo[] }>(r: T): T => ({
+  ...r,
+  gastosPorTipo: r.gastosPorTipo.map((g) => ({ ...g, etiqueta: g.clave === 'compra' ? 'Compra de vehículos' : etiquetaGasto(g.clave) })),
+})
+
+export const getResumen = async (f: Filtros) => conEtiqueta(await llamar<ResumenData>('resumen', f))
+
+// ------------------------------------------------------------------ Inventario
+
+export interface InventarioData {
+  filas: Vehiculo[]
+  total: number
+  pagina: number
+  paginas: number
+  conteos: Record<'todos' | 'predio' | Fase, number>
+}
+
+/** Detalle: el vehículo con todo lo que se ha registrado sobre él. */
+export interface DetalleVehiculo extends Vehiculo {
+  fotos: string[]
+  notas: Nota[]
+  comprador: Cliente | null
+  /** Solo dueño */
+  proveedor: Cliente | null
+  /** Solo dueño */
+  gastos: Gasto[]
+  /** Solo dueño */
+  historial: Cambio[]
+}
+
+export const getInventario = ({ fase, orden, q, pagina }: FiltrosInventario) => llamar<InventarioData>('inventario', { fase, orden, q, pagina })
+export const getVehiculo = (id: string) => llamar<DetalleVehiculo | null>('vehiculo', { id })
+
+export interface FichaInput {
+  marca: string
+  modelo: string
+  anio: number
+  carroceria: Carroceria
+  placa: string
+  modalidad: Modalidad
+  ficha: FichaTecnica
+  /** Para corregir lo que se escribió al ingresarlo; queda en el historial */
+  precioCompra?: number
+}
+export interface CompraInput extends FichaInput {
+  fechaCompra: number
+  precioCompra: number
+  proveedorId: string
+}
+export interface GastoInput {
+  fecha: number
+  tipo: TipoGasto
+  descripcion: string
+  monto: number
+}
+export interface VentaInput {
+  fecha: number
+  precio: number
+  vendedorId: number
+  formaPago: FormaPago
+  comision: number
+  compradorId: string
+}
+
+export const registrarCompra = async (i: CompraInput) => (await llamar<{ id: string }>('registrar_compra', i)).id
+export const actualizarFicha = (id: string, i: FichaInput) => llamar('actualizar_ficha', { id, ...i })
+export const ponerALaVenta = (id: string, i: { fecha: number; precioPedido: number }) => llamar('a_la_venta', { id, ...i })
+export const regresarAPreparacion = (id: string) => llamar('a_preparacion', { id })
+export const registrarVenta = (id: string, i: VentaInput) => llamar('registrar_venta', { id, ...i })
+export const corregirVenta = (id: string, i: VentaInput & { motivo: string }) => llamar('corregir_venta', { id, ...i })
+export const anularVenta = (id: string, motivo: string) => llamar('anular_venta', { id, motivo })
+export const agregarGasto = (id: string, i: GastoInput) => llamar('agregar_gasto', { id, ...i })
+export const anularGasto = (id: string, gastoId: string, motivo: string) => llamar('anular_gasto', { id, gastoId, motivo })
+/** Cambia el cliente que le vendió el auto al predio o el que lo compró. */
+export const asignarCliente = (id: string, rol: 'proveedor' | 'comprador', clienteId: string) => llamar('asignar_cliente', { id, rol, clienteId })
+
+export function agregarNota(id: string, texto: string, foto: Blob | null) {
+  const datos = new FormData()
+  datos.set('texto', texto)
+  if (foto) datos.set('foto', foto)
+  return llamar(`agregar_nota/${id}`, datos)
+}
+export const eliminarNota = (id: string, notaId: string) => llamar('eliminar_nota', { id, notaId })
+
+export const subirFoto = (id: string, foto: Blob) => llamar(`subir-foto/${id}`, foto)
+export const quitarFoto = (id: string, foto: string) => llamar('quitar_foto', { id, foto })
+export const usarDePortada = (id: string, foto: string) => llamar('portada', { id, foto })
+/** Actualiza el catálogo público. Se pide una sola vez al terminar de subir fotos. */
+export const publicar = () => llamar('publicar')
+
+// ------------------------------------------------------------------ Reporte de inventario
+
+export interface FilaReporteInventario {
+  id: string
+  nombre: string
+  detalle: string
+  modalidad: Modalidad
+  dias: number
+  costo: number
+  pedido: number | null
+  ganancia: number | null
+}
+
+/** Sumas de un grupo de autos. La ganancia esperada solo cuenta los que ya tienen precio. */
+export interface SumaInventario {
+  unidades: number
+  costo: number
+  pedido: number
+  ganancia: number
+  sinPrecio: number
+}
+
+export interface ReporteInventarioData {
+  fecha: number
+  fase: FaseReporte
+  /** Autos del predio: su costo sí es dinero que puso el predio */
+  propios: SumaInventario
+  /** En consignación: el costo es lo acordado con el dueño, que se paga al vender */
+  consignacion: SumaInventario
+  porFase: { etiqueta: string; unidades: number }[]
+  porDias: { etiqueta: string; unidades: number; alerta: boolean }[]
+  grupos: { fase: Fase; etiqueta: string; filas: FilaReporteInventario[]; total: SumaInventario }[]
+}
+
+interface FilaCruda extends Omit<FilaReporteInventario, 'detalle' | 'ganancia'> {
+  fase: Fase
+  placa: string
+  color: string
+  kilometraje: number
+}
+
+function sumar(filas: FilaCruda[]): SumaInventario {
+  const s = { unidades: filas.length, costo: 0, pedido: 0, ganancia: 0, sinPrecio: 0 }
+  for (const f of filas) {
+    s.costo += f.costo
+    if (f.pedido === null) s.sinPrecio++
+    else {
+      s.pedido += f.pedido
+      s.ganancia += f.pedido - f.costo
+    }
+  }
+  return s
+}
+
+export async function getReporteInventario(fase: FaseReporte): Promise<ReporteInventarioData> {
+  const { fecha, filas } = await llamar<{ fecha: number; filas: FilaCruda[] }>('reporte_inventario', { fase })
+  const fases: Fase[] = fase === 'predio' ? ['preparacion', 'disponible'] : [fase]
+  const etiqueta = (f: Fase) => (f === 'preparacion' ? 'En preparación' : 'A la venta')
+  const contar = (cumple: (f: FilaCruda) => boolean) => filas.filter(cumple).length
+
+  return {
+    fecha,
+    fase,
+    propios: sumar(filas.filter((f) => f.modalidad === 'propio')),
+    consignacion: sumar(filas.filter((f) => f.modalidad === 'consignacion')),
+    porFase: fases.map((f) => ({ etiqueta: etiqueta(f), unidades: contar((x) => x.fase === f) })),
+    porDias: [
+      { etiqueta: '0 a 30 días', unidades: contar((f) => f.dias <= 30), alerta: false },
+      { etiqueta: `31 a ${DIAS_ALERTA} días`, unidades: contar((f) => f.dias > 30 && f.dias <= DIAS_ALERTA), alerta: false },
+      { etiqueta: `Más de ${DIAS_ALERTA} días`, unidades: contar((f) => f.dias > DIAS_ALERTA), alerta: true },
+    ],
+    grupos: fases.map((f) => {
+      const grupo = filas.filter((x) => x.fase === f)
+      return {
+        fase: f,
+        etiqueta: etiqueta(f),
+        total: sumar(grupo),
+        filas: grupo.map((x) => ({
+          id: x.id,
+          nombre: x.nombre,
+          detalle: [x.placa || 'Sin placa', x.color, `${x.kilometraje.toLocaleString('es-GT')} km`].join(', '),
+          modalidad: x.modalidad,
+          dias: x.dias,
+          costo: x.costo,
+          pedido: x.pedido,
+          ganancia: x.pedido === null ? null : x.pedido - x.costo,
+        })),
+      }
+    }),
+  }
+}
+
+// ------------------------------------------------------------------ Reporte mensual
+
+export interface FilaReporteVendido {
+  id: string
+  nombre: string
+  placa: string
+  fecha: number
+  precio: number
+  costo: number
+  ganancia: number
+}
+
+export interface FilaReporteAtrasado {
+  id: string
+  nombre: string
+  placa: string
+  dias: number
+  costo: number
+}
+
+export interface ReporteMesData {
+  /** Primer día del mes */
+  mes: number
+  desde: number
+  hasta: number
+  /** false si el mes aún no termina (el reporte llega hasta hoy) */
+  completo: boolean
+  actual: Totales
+  anterior: Totales
+  /** Ganancia de los últimos 6 meses, terminando en el mes del reporte */
+  meses: { mes: number; ganancia: number }[]
+  gastosPorTipo: GastoDeTipo[]
+  vendidos: FilaReporteVendido[]
+  /** Autos en el predio al cierre del mes */
+  predio: { unidades: number; invertido: number; atrasados: FilaReporteAtrasado[]; totalAtrasados: number }
+  generado: number
+}
+
+/** Meses con datos, del más reciente al más antiguo, como 'AAAA-MM'. */
+export const getMesesReporte = () => llamar<string[]>('meses_reporte')
+export const getReporteMes = async (mes: string) => conEtiqueta(await llamar<ReporteMesData>('reporte_mes', { mes }))
+
+// ------------------------------------------------------------------ Clientes
+
+export type ClienteInput = DatosCliente
+
+export interface FilaCliente extends Cliente {
+  /** Autos que le vendió (o dejó en consignación) al predio */
+  vendio: number
+  /** Autos que le compró al predio */
+  compro: number
+  /** Fecha del último negocio con el predio */
+  ultimo: number
+}
+
+export interface ClientesData {
+  filas: FilaCliente[]
+  total: number
+  pagina: number
+  paginas: number
+  conteos: Record<FiltrosClientes['tipo'], number>
+}
+
+export interface NegocioCliente {
+  vehiculoId: string
+  vehiculo: string
+  tipo: 'vendio' | 'compro'
+  modalidad: Modalidad
+  fecha: number
+  /** null si es un costo y quien mira es un vendedor */
+  monto: number | null
+}
+
+export interface DetalleCliente extends Cliente {
+  negocios: NegocioCliente[]
+}
+
+export const getClientes = (f: FiltrosClientes) => llamar<ClientesData>('clientes', f)
+/** Búsqueda corta para elegir un cliente dentro de un formulario. */
+export const buscarClientes = (q: string) => llamar<Cliente[]>('buscar_clientes', { q })
+export const getCliente = (id: string) => llamar<DetalleCliente | null>('cliente', { id })
+export const guardarCliente = (id: string | null, i: ClienteInput) => llamar<Cliente>('guardar_cliente', { id, ...i })
+
+// ------------------------------------------------------------------ Ajustes
+
+export interface AjustesInput {
+  nombre: string
+  direccion: string
+  horario: string
+  whatsapp: string
+  /** Fracción anual para la calculadora de cuotas: 0.16 es 16 % */
+  tasa: number
+  tema: 'noche' | 'dia'
+}
+export interface AjustesData extends AjustesInput {
+  equipo: Usuario[]
+}
+export interface UsuarioInput {
+  id?: number
+  nombre: string
+  correo: string
+  rol: Rol
+  activo: boolean
+  /** Vacía: se queda la que tiene */
+  clave: string
+}
+
+export const getAjustes = () => llamar<AjustesData>('ajustes')
+export const guardarAjustes = (i: AjustesInput) => llamar('guardar_ajustes', i)
+export const guardarUsuario = (i: UsuarioInput) => llamar('guardar_usuario', i)
+/** Quienes pueden aparecer como vendedores en una venta. */
+export const getVendedores = () => llamar<{ id: number; nombre: string }[]>('vendedores')

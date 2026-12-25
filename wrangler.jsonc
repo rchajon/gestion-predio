@@ -1,0 +1,20 @@
+{
+  // Configuración de Cloudflare. La conexión a la base es un secreto y no va aquí: la sube `npm run desplegar`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gestion-predio",
+  "main": "servidor/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Lo demás (imágenes, estilos, código) lo entrega Cloudflare directo y no gasta peticiones del plan gratis.
+    "run_worker_first": ["/", "/api/*", "/fotos/*", "/carro/*", "/panel", "/panel/*"],
+  },
+  "kv_namespaces": [
+    // Fotos, catálogo publicado y copias. Cloudflare lo crea la primera vez que se publica.
+    { "binding": "ARCHIVOS" },
+  ],
+  // 2:00 a. m. en Guatemala: copia de seguridad.
+  "triggers": { "crons": ["0 8 * * *"] },
+  "observability": { "enabled": true },
+}

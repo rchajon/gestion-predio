@@ -1,0 +1,203 @@
+/**
+ * El servidor del sistema: entrega el catálogo, el panel, las fotos y la API.
+ * Corre en Cloudflare Workers. No contiene reglas del negocio: esas viven en base/funciones.sql.
+ */
+import { consultar, descargar } from './base.ts'
+import { ErrorApi } from './errores.ts'
+import { esImagen, guardarArchivo, leerArchivo } from './archivos.ts'
+import { leerCatalogo, paginaConVistaPrevia, publicarCatalogo } from './catalogo.ts'
+import { preparar } from './validar.ts'
+
+export interface Entorno {
+  /** Conexión a la base con el usuario «api». Es un secreto: nunca va en el código. */
+  BASE: string
+  /** Solo en la computadora de quien programa: dónde está la base de prueba. */
+  BASE_LOCAL?: string
+  /** Fotos y catálogo publicado (Cloudflare KV). */
+  ARCHIVOS: KVNamespace
+  ASSETS: Fetcher
+}
+
+const COOKIE = 'sesion'
+const CATORCE_DIAS = 14 * 24 * 60 * 60
+
+/** Las operaciones que acepta la API. `publica` marca las que cambian lo que ve el público. */
+const OPERACIONES: Record<string, { publica?: boolean }> = {
+  yo: {}, cambiar_clave: {},
+  resumen: {}, meses_reporte: {}, reporte_mes: {}, reporte_inventario: {},
+  inventario: {}, vehiculo: {},
+  registrar_compra: {}, actualizar_ficha: { publica: true }, a_la_venta: { publica: true }, a_preparacion: { publica: true },
+  registrar_venta: { publica: true }, corregir_venta: { publica: true }, anular_venta: { publica: true },
+  agregar_gasto: {}, anular_gasto: {}, asignar_cliente: {},
+  clientes: {}, buscar_clientes: {}, cliente: {}, guardar_cliente: {},
+  portada: { publica: true },
+  ajustes: {}, guardar_ajustes: { publica: true }, vendedores: {}, guardar_usuario: {},
+}
+
+/** Ejecuta una función de la base con la sesión de quien pide. */
+const llamar = (env: Entorno, funcion: string, sesion: string, datos: unknown) =>
+  consultar(env, `select app.${funcion}($1, $2::jsonb)::text`, [sesion, JSON.stringify(datos ?? {})])
+
+export default {
+  async fetch(req, env, ctx): Promise<Response> {
+    const url = new URL(req.url)
+    try {
+      return await atender(req, url, env, ctx)
+    } catch (error) {
+      if (error instanceof ErrorApi) return json({ error: error.message, campos: error.campos }, error.estado)
+      console.error(error)
+      return json({ error: 'Algo falló de nuestro lado. Vuelve a intentarlo.' }, 500)
+    }
+  },
+
+  /** Cada madrugada (ver wrangler.jsonc): pone al día los datos de ejemplo, guarda una copia de la base y vuelve a publicar el catálogo, que oculta los vendidos de hace días. */
+  async scheduled(_evento, env, ctx): Promise<void> {
+    await consultar(env, 'select app.avanzar_ejemplo()::text', [])
+    const dia = new Date(Date.now() - 6 * 3_600_000).toISOString().slice(0, 10)
+    await env.ARCHIVOS.put(`copia/${dia}.json`, await descargar(env, 'select app.copia()::text'), { expirationTtl: 14 * 24 * 60 * 60 })
+    ctx.waitUntil(publicarCatalogo(env))
+  },
+} satisfies ExportedHandler<Entorno>
+
+async function atender(req: Request, url: URL, env: Entorno, ctx: ExecutionContext): Promise<Response> {
+  const [, primero, segundo, tercero] = url.pathname.split('/')
+
+  if (primero === 'api') return api(req, url, env, ctx, segundo ?? '', tercero ?? '')
+  if (primero === 'fotos' && segundo) return leerArchivo(req, env, ctx, `carro/${segundo}`, 'public, max-age=31536000, immutable')
+
+  if (primero === 'panel') {
+    const archivo = await env.ASSETS.fetch(new Request(new URL('/panel/', url), { headers: req.headers }))
+    const r = new Response(archivo.body, archivo)
+    r.headers.set('x-robots-tag', 'noindex')
+    return protegida(r)
+  }
+  if (primero === 'carro' || !primero) return protegida(await paginaConVistaPrevia(url, env, segundo))
+  return Response.redirect(`${url.origin}/`, 302)
+}
+
+async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, operacion: string, id: string): Promise<Response> {
+  if (req.method === 'GET') {
+    if (operacion === 'catalogo') return leerCatalogo(env)
+    if (operacion === 'nota-foto' && id) {
+      const r = JSON.parse(await llamar(env, 'foto_de_nota', await sesionDe(req), { foto: id })) as { existe: boolean }
+      if (!r.existe) throw new ErrorApi(404, 'Esa foto ya no existe.')
+      return leerArchivo(req, env, ctx, `nota/${id}`, 'private, max-age=86400')
+    }
+    throw new ErrorApi(404, 'Esa dirección no existe.')
+  }
+  if (req.method !== 'POST') throw new ErrorApi(405, 'Método no permitido.')
+  // Otra página no puede usar la sesión de quien está en el panel.
+  const origen = req.headers.get('origin')
+  if (origen && origen !== url.origin) throw new ErrorApi(403, 'Petición rechazada.')
+
+  if (operacion === 'entrar') {
+    const token = nuevoToken()
+    const r = await llamar(env, 'entrar', await huella(token), await cuerpo(req))
+    const { error } = JSON.parse(r) as { error?: string }
+    if (error) throw new ErrorApi(401, error)
+    return json(r, 200, { 'set-cookie': cookie(token, CATORCE_DIAS, url) })
+  }
+  const sesion = await sesionDe(req)
+  if (operacion === 'salir') {
+    await llamar(env, 'salir', sesion, {})
+    return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) })
+  }
+
+  if (operacion === 'subir-foto') {
+    const imagen = await esImagen(await req.arrayBuffer())
+    // Primero la base, que revisa la sesión y el máximo de fotos; después el archivo.
+    const foto = crypto.randomUUID()
+    await llamar(env, 'agregar_foto', sesion, { id, foto })
+    try {
+      await guardarArchivo(env, `carro/${foto}`, imagen)
+    } catch (error) {
+      await llamar(env, 'quitar_foto', sesion, { id, foto })
+      throw error
+    }
+    return json({ id: foto })
+  }
+  if (operacion === 'quitar_foto') {
+    const r = JSON.parse(await llamar(env, 'quitar_foto', sesion, await cuerpo(req))) as { foto: string | null }
+    if (r.foto) ctx.waitUntil(env.ARCHIVOS.delete(`carro/${r.foto}`))
+    ctx.waitUntil(publicarCatalogo(env))
+    return json({ ok: true })
+  }
+  if (operacion === 'agregar_nota') {
+    const datos = await req.formData()
+    const adjunto = datos.get('foto') as unknown
+    const imagen = adjunto instanceof File && adjunto.size > 0 ? await esImagen(await adjunto.arrayBuffer()) : null
+    const foto = imagen ? crypto.randomUUID() : null
+    const r = await llamar(env, 'agregar_nota', sesion, { id, texto: String(datos.get('texto') ?? ''), foto })
+    if (imagen) await guardarArchivo(env, `nota/${foto}`, imagen)
+    return json(r)
+  }
+  if (operacion === 'eliminar_nota') {
+    const r = JSON.parse(await llamar(env, 'eliminar_nota', sesion, await cuerpo(req))) as { foto?: string | null }
+    if (r.foto) ctx.waitUntil(env.ARCHIVOS.delete(`nota/${r.foto}`))
+    return json({ ok: true })
+  }
+  if (operacion === 'publicar') {
+    // El panel lo pide al terminar de subir varias fotos, para publicar una sola vez.
+    const { visita } = JSON.parse(await llamar(env, 'yo', sesion, {})) as { visita: boolean }
+    if (!visita) ctx.waitUntil(publicarCatalogo(env))
+    return json({ ok: true })
+  }
+
+  const definida = Object.hasOwn(OPERACIONES, operacion) ? OPERACIONES[operacion] : undefined
+  if (!definida) throw new ErrorApi(404, 'Esa operación no existe.')
+  const r = await llamar(env, operacion, sesion, preparar(operacion, await cuerpo(req)))
+  if (definida.publica) ctx.waitUntil(publicarCatalogo(env))
+  return json(r)
+}
+
+// ------------------------------------------------------------------ Piezas
+
+async function cuerpo(req: Request): Promise<Record<string, unknown>> {
+  const texto = await req.text()
+  if (texto.length > 20_000) throw new ErrorApi(413, 'Son demasiados datos en una sola petición.')
+  try {
+    const datos: unknown = JSON.parse(texto || '{}')
+    if (datos && typeof datos === 'object' && !Array.isArray(datos)) return datos as Record<string, unknown>
+  } catch {
+    // Se responde abajo.
+  }
+  throw new ErrorApi(400, 'La petición no se entiende.')
+}
+
+function json(datos: unknown, estado = 200, encabezados: Record<string, string> = {}): Response {
+  return new Response(typeof datos === 'string' ? datos : JSON.stringify(datos), {
+    status: estado,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...encabezados },
+  })
+}
+
+function protegida(r: Response): Response {
+  const nueva = new Response(r.body, r)
+  nueva.headers.set('x-content-type-options', 'nosniff')
+  nueva.headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+  nueva.headers.set('x-frame-options', 'DENY')
+  nueva.headers.set('cache-control', 'no-cache')
+  return nueva
+}
+
+function nuevoToken(): string {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!)
+}
+
+/** En la base solo se guarda la huella: con una copia de la tabla no se puede entrar. */
+async function huella(token: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function sesionDe(req: Request): Promise<string> {
+  const token = /(?:^|;\s*)sesion=([\w-]{20,100})/.exec(req.headers.get('cookie') ?? '')?.[1]
+  if (!token) throw new ErrorApi(401, 'Entra para continuar.')
+  return huella(token)
+}
+
+/** JavaScript no puede leer esta cookie y otras páginas no la pueden usar. */
+function cookie(valor: string, segundos: number, url: URL): string {
+  const segura = url.protocol === 'https:' ? '; Secure' : ''
+  return `${COOKIE}=${valor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${segundos}${segura}`
+}
