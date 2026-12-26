@@ -1,6 +1,6 @@
 import type { Entorno } from './index.ts'
 import type { Carro, Predio } from '../src/catalogo/tipos.ts'
-import { consultar } from './base.ts'
+import { consultar, huella } from './base.ts'
 
 const CLAVE = 'catalogo'
 
@@ -9,7 +9,9 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Copia el catálogo de la base a Cloudflare. El público lee esa copia y nunca despierta la base. */
 export async function publicarCatalogo(env: Entorno): Promise<string> {
   for (let intento = 1; ; intento++) {
-    const datos = await consultar(env, 'select app.catalogo_publico()::text', [])
+    const texto = await consultar(env, 'select app.catalogo_publico()::text', [])
+    // La versión va adentro: así una página abierta sabe si el que tiene es el último.
+    const datos = `{"version":"${(await huella(texto)).slice(0, 16)}",${texto.slice(1)}`
     try {
       await env.ARCHIVOS.put(CLAVE, datos)
       return datos

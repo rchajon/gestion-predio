@@ -80,6 +80,7 @@ Con la muestra cargada, los botones de WhatsApp no le escriben al predio y el pi
 | Peticiones a Cloudflare | 100,000 al día |
 | Procesador | 10 ms por petición |
 | Cloudflare KV | 1 GB y 1,000 escrituras al día |
+| Avisos en vivo (Durable Objects) | 100,000 conexiones y avisos al día. Si se acaban, el catálogo se sigue viendo, pero hay que recargar para enterarse de un cambio |
 | Neon | 1 GB por proyecto. La base se duerme sola, y la primera pantalla después de un rato tarda un poco más |
 
 Una foto con su versión de anochecer pesa cerca de 0.3 MB; una vuelta, de 3 a 5 MB. En 800 MB caben unos 200 carros a la vez con 10 fotos cada uno.

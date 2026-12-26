@@ -15,6 +15,15 @@ export const html = (partes: TemplateStringsArray, ...valores: Valor[]) => new M
 
 export const poner = (donde: Element, contenido: Marcado) => void (donde.innerHTML = contenido.texto)
 
+const puesto = new WeakMap<Element, string>()
+/** Igual que `poner`, pero si ya tiene eso mismo no lo toca: así una foto que se está viendo no parpadea. */
+export function ponerSiCambia(donde: Element, contenido: Marcado) {
+  if (puesto.get(donde) === contenido.texto) return false
+  puesto.set(donde, contenido.texto)
+  poner(donde, contenido)
+  return true
+}
+
 /** Un elemento que siempre está en index.html. */
 export const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 export const todos = <T extends HTMLElement = HTMLElement>(selector: string, dentro: ParentNode = document) => [...dentro.querySelectorAll<T>(selector)]

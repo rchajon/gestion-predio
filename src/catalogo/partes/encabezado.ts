@@ -12,7 +12,7 @@ export const enTikTok = (predio: Predio) => `https://www.tiktok.com/@${predio.ti
 /** Si el predio no ha puesto su punto en el mapa, se busca su dirección. */
 export const enElMapa = (predio: Predio) => predio.mapa || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${predio.direccion}, Guatemala`)}`
 
-export function iniciarFranja(predio: Predio) {
+export function pintarFranja(predio: Predio) {
   poner(
     el('franja'),
     html`${predio.whatsapp && html`<a href="tel:+${predio.whatsapp}">${icono('telefono')}${fmtTelefono(predio.whatsapp)}</a>`}
@@ -52,7 +52,8 @@ export function iniciarMenu() {
 const CABEN = 5
 
 /** Mientras se escribe enseña los primeros que coinciden; con Enter la lista se queda solo con ellos. */
-export function iniciarBuscador(carros: Carro[], alBuscar: (texto: string) => void) {
+export function iniciarBuscador(alBuscar: (texto: string) => void) {
+  let carros: Carro[] = []
   const forma = el<HTMLFormElement>('busca')
   const campo = el<HTMLInputElement>('q')
   const hallados = el('hallados')
@@ -104,4 +105,8 @@ export function iniciarBuscador(carros: Carro[], alBuscar: (texto: string) => vo
   document.addEventListener('pointerdown', (e) => {
     if (!forma.contains(e.target as Node)) cerrar()
   })
+  return (nuevos: Carro[]) => {
+    carros = nuevos
+    if (!hallados.hidden && document.activeElement === campo) buscar()
+  }
 }

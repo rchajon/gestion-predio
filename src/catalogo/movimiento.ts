@@ -49,6 +49,19 @@ export function medir() {
   mover()
 }
 
+/** Hace un cambio sin que se mueva lo que se está viendo, aunque arriba aparezca o se quite una parte entera. */
+export function enSuLugar(cambio: () => void) {
+  const partes = [...document.querySelectorAll<HTMLElement>('main > section, .pie')]
+  const ancla = partes.find((p) => p.getBoundingClientRect().bottom > innerHeight / 2)
+  const antes = ancla?.getBoundingClientRect().top ?? 0
+  cambio()
+  // Si la parte que se veía es la que se quitó, queda a la vista la que sigue.
+  const queda = partes.slice(partes.indexOf(ancla!)).find((p) => p.offsetHeight > 0)
+  if (queda) scrollBy({ top: queda.getBoundingClientRect().top - (queda === ancla ? antes : 0), behavior: 'instant' })
+  y = scrollY
+  medir()
+}
+
 export function alBajar(tarea: Tarea) {
   tareas.push(tarea)
 }

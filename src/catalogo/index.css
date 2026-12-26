@@ -1126,7 +1126,13 @@ textarea.texto {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 1.1s var(--sale);
+  transition:
+    transform 1.1s var(--sale),
+    filter 1.2s ease;
+}
+/* Si se vende mientras alguien lo está viendo, se ve cómo pierde el color. */
+.vendido img {
+  filter: grayscale(1);
 }
 .dato {
   display: grid;

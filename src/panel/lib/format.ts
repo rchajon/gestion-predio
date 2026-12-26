@@ -1,10 +1,5 @@
 const LOCALE = 'es-GT'
 
-const quetzales = new Intl.NumberFormat(LOCALE, {
-  style: 'currency',
-  currency: 'GTQ',
-  maximumFractionDigits: 0,
-})
 const entero = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
 const decimal1 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const decimal2 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -13,8 +8,8 @@ const fechaHora = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'shor
 const mesLargo = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
 const mesCorto = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
 
-/** Q1,234,567 */
-export const fmtQ = (n: number) => quetzales.format(Math.round(n))
+/** Q 1,234,567. La Q se escribe aquí: algunos teléfonos no conocen el signo de Guatemala y ponen «GTQ». */
+export const fmtQ = (n: number) => `${Math.round(n) < 0 ? '-' : ''}Q\u00a0${entero.format(Math.abs(Math.round(n)))}`
 
 /** Q 1.24 M, Q 845 mil, Q 920 */
 export function fmtQCorto(n: number) {
@@ -35,8 +30,13 @@ export const fmtDias = (n: number) => `${entero.format(n)} ${Math.round(n) === 1
 
 export const fmtFecha = (ms: number) => fechaCorta.format(ms)
 export const fmtFechaHora = (ms: number) => fechaHora.format(ms)
+/** octubre de 2026 */
 export const fmtMesLargo = (ms: number) => mesLargo.format(ms)
-export const fmtMesCorto = (ms: number) => mesCorto.format(ms).replace('.', '')
+/** Octubre de 2026: para empezar un renglón o una lista */
+export const fmtMesTitulo = (ms: number) => mayuscula(mesLargo.format(ms))
+/** Oct: para el eje de una gráfica */
+export const fmtMesCorto = (ms: number) => mayuscula(mesCorto.format(ms).replace('.', ''))
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 /** Variación relativa entre dos valores; null si no hay base para comparar. */
 export function variacion(actual: number, anterior: number): number | null {

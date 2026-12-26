@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronLeft, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useAnularGasto, useAnularVenta, useAsignarCliente, useEsDueno, useRegresarAPreparacion, vehiculoQuery } from '@/api/queries'
+import { useAnularGasto, useAnularVenta, useAsignarCliente, useEsDueno, useSacarDeVenta, vehiculoQuery } from '@/api/queries'
 import type { DetalleVehiculo } from '@/api/endpoints'
 import {
   DIA,
@@ -12,13 +12,15 @@ import {
   nombreVehiculo,
   type Cambio,
   type Cliente,
+  type Fase,
   type Gasto,
 } from '@/api/tipos'
+import { ErrorFormulario } from '@/components/campo'
 import { DialogoCliente, SelectorCliente, TarjetaCliente } from '@/components/clientes/clientes'
 import { Anotaciones } from '@/components/inventario/anotaciones'
 import { ErrorCarga, EsqueletoPagina } from '@/components/estados'
 import { EtiquetaConsignacion, EtiquetaFase } from '@/components/inventario/fase'
-import { Dialogo, DialogoALaVenta, DialogoFicha, DialogoGasto, DialogoMotivo, DialogoVenta } from '@/components/inventario/formularios'
+import { Botones, Dialogo, DialogoALaVenta, DialogoFicha, DialogoGasto, DialogoMotivo, DialogoVenta } from '@/components/inventario/formularios'
 import { Galeria } from '@/components/inventario/galeria'
 import { DialogoPublicacion, EnElCatalogo } from '@/components/inventario/publicacion'
 import { Panel } from '@/components/panel'
@@ -36,7 +38,7 @@ export const Route = createFileRoute('/inventario/$id')({
   component: Detalle,
 })
 
-type Dialogo = 'publicacion' | 'gasto' | 'a-la-venta' | 'venta' | 'anular-venta' | 'ficha' | 'proveedor' | 'comprador' | null
+type Dialogo = 'publicacion' | 'gasto' | 'a-la-venta' | 'preparacion' | 'reparacion' | 'venta' | 'anular-venta' | 'ficha' | 'proveedor' | 'comprador' | null
 
 function Detalle() {
   const { id } = Route.useParams()
@@ -95,6 +97,7 @@ function Detalle() {
           {dialogo === 'publicacion' && <DialogoPublicacion v={v} onCambio={cerrar} />}
           {dialogo === 'gasto' && <DialogoGasto vehiculo={v} abierto onCambio={cerrar} />}
           {dialogo === 'a-la-venta' && <DialogoALaVenta vehiculo={v} abierto onCambio={cerrar} />}
+          {(dialogo === 'preparacion' || dialogo === 'reparacion') && <DialogoSacar v={v} a={dialogo} onCambio={cerrar} />}
           {dialogo === 'venta' && <DialogoVenta vehiculo={v} abierto onCambio={cerrar} />}
           {dialogo === 'anular-venta' && <DialogoAnularVenta v={v} onCambio={cerrar} />}
           {dialogo === 'ficha' && <DialogoFicha vehiculo={v} abierto onCambio={cerrar} />}
@@ -109,8 +112,15 @@ function Detalle() {
 
 // ------------------------------------------------------------------ Encabezado
 
+/** Qué estado puede tener un carro que no está a la venta, y cómo se dice el botón que lo pone ahí. */
+const APARTE = [
+  { fase: 'preparacion', boton: 'Pasar a preparación' },
+  { fase: 'reparacion', boton: 'Pasar a reparación' },
+] as const
+
 function Encabezado({ v, dueno, onAccion }: { v: DetalleVehiculo; dueno: boolean; onAccion: (d: Dialogo) => void }) {
-  const regresar = useRegresarAPreparacion(v.id)
+  const sacar = useSacarDeVenta(v.id)
+  const enVenta = v.fase === 'disponible'
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:pb-2">
       <div className="min-w-0">
@@ -133,24 +143,28 @@ function Encabezado({ v, dueno, onAccion }: { v: DetalleVehiculo; dueno: boolean
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         )}
-        {regresar.error && (
+        {sacar.error && (
           <p role="alert" className="mt-1 text-xs font-medium text-bad-text">
-            {mensajeDeError(regresar.error)}
+            {mensajeDeError(sacar.error)}
           </p>
         )}
       </div>
       {dueno && (
         <div className="flex flex-wrap gap-2">
-          {v.fase === 'preparacion' && (
+          {/* Si está publicado se pregunta antes, porque sale del catálogo. De preparación al taller y de regreso no cambia nada para el público. */}
+          {v.fase !== 'vendido' &&
+            APARTE.filter((x) => x.fase !== v.fase).map(({ fase, boton }) => (
+              <Button key={fase} variant="outline" className="h-9" disabled={sacar.isPending} onClick={() => (enVenta ? onAccion(fase) : sacar.mutate(fase))}>
+                {boton}
+              </Button>
+            ))}
+          {(v.fase === 'preparacion' || v.fase === 'reparacion') && (
             <Button className="h-9" onClick={() => onAccion('a-la-venta')}>
               Poner a la venta
             </Button>
           )}
-          {v.fase === 'disponible' && (
+          {enVenta && (
             <>
-              <Button variant="outline" className="h-9" disabled={regresar.isPending} onClick={() => regresar.mutate(undefined)}>
-                Regresar a preparación
-              </Button>
               <Button variant="outline" className="h-9" onClick={() => onAccion('a-la-venta')}>
                 Cambiar precio
               </Button>
@@ -172,6 +186,30 @@ function Encabezado({ v, dueno, onAccion }: { v: DetalleVehiculo; dueno: boolean
         </div>
       )}
     </div>
+  )
+}
+
+/** Quita el carro del catálogo: se pregunta antes y se dice qué deja de verse. */
+function DialogoSacar({ v, a, onCambio }: { v: DetalleVehiculo; a: 'preparacion' | 'reparacion'; onCambio: (abierto: boolean) => void }) {
+  const sacar = useSacarDeVenta(v.id)
+  return (
+    <Dialogo
+      abierto
+      onCambio={onCambio}
+      titulo={APARTE.find((x) => x.fase === a)!.boton}
+      descripcion={`El carro sale del catálogo${v.vuelta ? ', y con él la vuelta que gira al bajar por la página' : ''}. Su precio de ${fmtQ(v.precioPedido ?? 0)} se guarda para cuando lo pongas otra vez a la venta.`}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          sacar.mutate(a, { onSuccess: () => onCambio(false) })
+        }}
+      >
+        <ErrorFormulario mensaje={sacar.error ? mensajeDeError(sacar.error) : null} />
+        <Botones guardando={sacar.isPending} texto="Quitar del catálogo" />
+      </form>
+    </Dialogo>
   )
 }
 
@@ -200,6 +238,9 @@ function Celda({ etiqueta, children, nota }: { etiqueta: string; children: React
   )
 }
 
+/** Fuera de la venta el precio todavía no está, o es el último que pedía. */
+const notaDelPrecio = (v: DetalleVehiculo) => (v.fase === 'disponible' ? undefined : v.precioPedido === null ? 'Se define al ponerlo a la venta' : 'El último que pedía')
+
 /** Lo que ve un vendedor: el precio y los días. La API no le envía costos ni ganancia. */
 function PrecioVendedor({ v }: { v: DetalleVehiculo }) {
   return (
@@ -209,7 +250,7 @@ function PrecioVendedor({ v }: { v: DetalleVehiculo }) {
           {fmtQ(v.venta.precio)}
         </Celda>
       ) : (
-        <Celda etiqueta="Precio" nota={v.precioPedido === null ? 'Todavía está en preparación' : undefined}>
+        <Celda etiqueta="Precio" nota={notaDelPrecio(v)}>
           {v.precioPedido === null ? <span className="text-subtle-foreground">—</span> : fmtQ(v.precioPedido)}
         </Celda>
       )}
@@ -243,7 +284,7 @@ function Cuentas({ v }: { v: DetalleVehiculo }) {
             {fmtQ(v.venta.precio)}
           </Celda>
         ) : (
-          <Celda etiqueta="Precio pedido" nota={v.precioPedido === null ? 'Se define al ponerlo a la venta' : undefined}>
+          <Celda etiqueta="Precio pedido" nota={notaDelPrecio(v)}>
             {v.precioPedido === null ? <span className="text-subtle-foreground">—</span> : fmtQ(v.precioPedido)}
           </Celda>
         )}
@@ -263,7 +304,7 @@ function Cuentas({ v }: { v: DetalleVehiculo }) {
                 {proyectada === null ? <span className="text-subtle-foreground">—</span> : fmtQ(proyectada)}
               </dd>
               <dd className="mt-0.5 text-xs text-muted-foreground">
-                {proyectada === null ? 'Aún en preparación' : 'Si se vende al precio pedido, sin contar comisión'}
+                {proyectada === null ? 'Todavía no tiene precio' : 'Si se vende al precio pedido, sin contar comisión'}
               </dd>
             </>
           )}
@@ -326,7 +367,8 @@ function Recorrido({ v, dueno }: { v: DetalleVehiculo; dueno: boolean }) {
   const diasVenta =
     v.fechaDisponible !== null ? Math.max(0, Math.floor(((v.venta?.fecha ?? ahora) - v.fechaDisponible) / DIA)) : 0
   const atrasado = !v.venta && v.dias > DIAS_ALERTA
-  const orden = { preparacion: 2, disponible: 3, vendido: 5 }[v.fase]
+  const orden = ({ preparacion: 2, reparacion: 2, disponible: 3, vendido: 5 } satisfies Record<Fase, number>)[v.fase]
+  const enTaller = v.fase === 'reparacion'
   const estado = (n: number): EstadoPaso => (n < orden ? 'hecho' : n === orden ? 'actual' : 'pendiente')
 
   return (
@@ -336,7 +378,7 @@ function Recorrido({ v, dueno }: { v: DetalleVehiculo; dueno: boolean }) {
           <p>{fmtFecha(v.fechaCompra)}</p>
           {dueno && <p>{fmtQ(v.precioCompra)}</p>}
         </Paso>
-        <Paso n={2} titulo="Preparación" estado={estado(2)}>
+        <Paso n={2} titulo={enTaller ? 'Reparación' : 'Preparación'} estado={estado(2)}>
           <p>{finPrep !== null ? `${fmtDias(diasPrep)}, hasta el ${fmtFecha(finPrep)}` : `${fmtDias(diasPrep)} hasta hoy`}</p>
           {dueno && <p>{fmtQ(gastosPrep)} en gastos</p>}
         </Paso>
@@ -349,7 +391,7 @@ function Recorrido({ v, dueno }: { v: DetalleVehiculo; dueno: boolean }) {
               </p>
             </>
           ) : (
-            <p>Cuando termine la preparación</p>
+            <p>Cuando termine la {enTaller ? 'reparación' : 'preparación'}</p>
           )}
         </Paso>
         <Paso n={4} titulo="Venta" estado={estado(4)}>

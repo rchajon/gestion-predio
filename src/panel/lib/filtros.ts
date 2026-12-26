@@ -118,11 +118,12 @@ export const POR_PAGINA = 20
 // ------------------------------------------------------------------ Reporte de inventario
 
 /** El reporte es de lo que hay en el predio: los vendidos ya no tienen precio pedido ni ganancia esperada. */
-export type FaseReporte = 'predio' | 'preparacion' | 'disponible'
+export type FaseReporte = 'predio' | 'preparacion' | 'reparacion' | 'disponible'
 
 export const FASES_REPORTE: { valor: FaseReporte; etiqueta: string }[] = [
   { valor: 'predio', etiqueta: 'Todo el predio' },
   { valor: 'preparacion', etiqueta: 'En preparación' },
+  { valor: 'reparacion', etiqueta: 'En reparación' },
   { valor: 'disponible', etiqueta: 'A la venta' },
 ]
 
@@ -131,7 +132,7 @@ export function validarReporteInventario(search: { fase?: unknown } & SearchSche
 }
 
 /** Desde una pestaña del inventario: Vendidos y Todos se reportan como todo el predio. */
-export const faseReporteDe = (f: FaseFiltro): FaseReporte => (f === 'preparacion' || f === 'disponible' ? f : 'predio')
+export const faseReporteDe = (f: FaseFiltro): FaseReporte => (f === 'vendido' || f === 'todos' ? 'predio' : f)
 
 // ------------------------------------------------------------------ Reporte mensual
 
@@ -162,18 +163,26 @@ export const inicioDeClave = (clave: string) => {
 
 export type TipoCliente = 'todos' | 'compradores' | 'vendedores'
 
+export type OrdenClientes = 'reciente' | 'monto'
+
 export interface FiltrosClientes {
   tipo: TipoCliente
   q: string
+  orden: OrdenClientes
   pagina: number
 }
 
-export const CLIENTES_DEFAULT: FiltrosClientes = { tipo: 'todos', q: '', pagina: 1 }
+export const CLIENTES_DEFAULT: FiltrosClientes = { tipo: 'todos', q: '', orden: 'reciente', pagina: 1 }
 
 export const TIPOS_CLIENTE: { valor: TipoCliente; etiqueta: string }[] = [
   { valor: 'todos', etiqueta: 'Todos' },
-  { valor: 'compradores', etiqueta: 'Compraron un auto' },
-  { valor: 'vendedores', etiqueta: 'Vendieron al predio' },
+  { valor: 'compradores', etiqueta: 'Te compraron' },
+  { valor: 'vendedores', etiqueta: 'Te vendieron' },
+]
+
+export const ORDENES_CLIENTES: { valor: OrdenClientes; etiqueta: string }[] = [
+  { valor: 'reciente', etiqueta: 'Negocio más reciente' },
+  { valor: 'monto', etiqueta: 'Mayor monto' },
 ]
 
 export function validarClientes(search: Partial<FiltrosClientes> & SearchSchemaInput): FiltrosClientes {
@@ -181,6 +190,7 @@ export function validarClientes(search: Partial<FiltrosClientes> & SearchSchemaI
   return {
     tipo: esUno(TIPOS_CLIENTE, search.tipo) ? search.tipo : 'todos',
     q: typeof search.q === 'string' ? search.q.slice(0, 60) : '',
+    orden: esUno(ORDENES_CLIENTES, search.orden) ? search.orden : 'reciente',
     pagina: Number.isInteger(pagina) && pagina > 0 ? pagina : 1,
   }
 }

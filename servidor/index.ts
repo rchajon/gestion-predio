@@ -2,11 +2,14 @@
  * El servidor del sistema: entrega el catálogo, el panel, las fotos y la API.
  * Corre en Cloudflare Workers. No contiene reglas del negocio: esas viven en base/funciones.sql.
  */
-import { consultar, descargar } from './base.ts'
+import { avisarCambio, conectar, publicar, type Avisos } from './avisos.ts'
+import { consultar, descargar, huella } from './base.ts'
 import { ErrorApi } from './errores.ts'
 import { borrarArchivos, esImagen, guardarArchivo, guardarPar, leerArchivo, liberarEspacio, parDeFotos, parDeVueltas } from './archivos.ts'
-import { leerCatalogo, paginaConVistaPrevia, publicarCatalogo } from './catalogo.ts'
+import { leerCatalogo, paginaConVistaPrevia } from './catalogo.ts'
 import { preparar } from './validar.ts'
+
+export { Avisos } from './avisos.ts'
 
 export interface Entorno {
   /** Conexión a la base con el usuario «api». Es un secreto: nunca va en el código. */
@@ -15,26 +18,29 @@ export interface Entorno {
   BASE_LOCAL?: string
   /** Fotos y catálogo publicado (Cloudflare KV). */
   ARCHIVOS: KVNamespace
+  /** Las páginas abiertas, para avisarles cuando algo cambia. */
+  AVISOS: DurableObjectNamespace<Avisos>
   /** Cuántos MB pueden ocupar las fotos antes de quitar las de carros vendidos. */
   MB_FOTOS: number
   ASSETS: Fetcher
 }
 
 const COOKIE = 'sesion'
-const CATORCE_DIAS = 14 * 24 * 60 * 60
 
-/** Las operaciones que acepta la API. `publica` marca las que cambian lo que ve el público. */
-const OPERACIONES: Record<string, { publica?: boolean }> = {
-  yo: {}, cambiar_clave: {},
-  resumen: {}, meses_reporte: {}, reporte_mes: {}, reporte_inventario: {},
-  inventario: {}, vehiculo: {},
-  registrar_compra: {}, actualizar_ficha: { publica: true }, guardar_publicacion: { publica: true }, a_la_venta: { publica: true }, a_preparacion: { publica: true },
-  registrar_venta: { publica: true }, corregir_venta: { publica: true }, anular_venta: { publica: true },
-  agregar_gasto: {}, anular_gasto: {}, asignar_cliente: {},
-  clientes: {}, buscar_clientes: {}, cliente: {}, guardar_cliente: {},
-  portada: { publica: true },
-  ajustes: {}, guardar_ajustes: { publica: true }, vendedores: {}, guardar_usuario: { publica: true }, importar: { publica: true },
+/** Las operaciones que acepta la API. «lee» no cambia nada, «cambia» solo se ve en el panel y «publica» también cambia lo que ve el público. */
+const OPERACIONES: Record<string, 'lee' | 'cambia' | 'publica'> = {
+  yo: 'lee', cambiar_clave: 'lee',
+  resumen: 'lee', meses_reporte: 'lee', reporte_mes: 'lee', reporte_inventario: 'lee',
+  inventario: 'lee', vehiculo: 'lee',
+  registrar_compra: 'cambia', actualizar_ficha: 'publica', guardar_publicacion: 'publica', a_la_venta: 'publica', sacar_de_venta: 'publica',
+  registrar_venta: 'publica', corregir_venta: 'publica', anular_venta: 'publica',
+  agregar_gasto: 'cambia', anular_gasto: 'cambia', asignar_cliente: 'cambia',
+  clientes: 'lee', buscar_clientes: 'lee', cliente: 'lee', guardar_cliente: 'cambia',
+  portada: 'publica',
+  ajustes: 'lee', guardar_ajustes: 'publica', vendedores: 'lee', guardar_usuario: 'publica', importar: 'publica',
 }
+/** Las que tienen su propio código más abajo y no cambian nada que otro panel esté enseñando. */
+const SIN_AVISO = new Set(['entrar', 'salir'])
 /** Lo normal son unos cientos de letras; una lista de Excel trae varios carros en una sola petición. */
 const LARGO_MAXIMO: Record<string, number> = { importar: 400_000 }
 
@@ -60,14 +66,20 @@ export default {
     const dia = new Date(Date.now() - 6 * 3_600_000).toISOString().slice(0, 10)
     await env.ARCHIVOS.put(`copia/${dia}.json`, await descargar(env, 'select app.copia()::text'), { expirationTtl: 14 * 24 * 60 * 60 })
     await liberarEspacio(env)
-    ctx.waitUntil(publicarCatalogo(env))
+    ctx.waitUntil(publicar(env))
   },
 } satisfies ExportedHandler<Entorno>
 
 async function atender(req: Request, url: URL, env: Entorno, ctx: ExecutionContext): Promise<Response> {
   const [, primero, segundo, tercero] = url.pathname.split('/')
 
-  if (primero === 'api') return api(req, url, env, ctx, segundo ?? '', tercero ?? '')
+  if (primero === 'api') {
+    const operacion = segundo ?? ''
+    const r = await api(req, url, env, ctx, operacion, tercero ?? '')
+    // Los demás paneles abiertos se ponen al día.
+    if (req.method === 'POST' && OPERACIONES[operacion] !== 'lee' && !SIN_AVISO.has(operacion)) ctx.waitUntil(avisarCambio(env, req.headers.get('x-ventana') ?? ''))
+    return r
+  }
   if (primero === 'fotos' && segundo) return leerArchivo(req, env, ctx, `carro/${segundo}`, 'public, max-age=31536000, immutable')
 
   if (primero === 'panel') {
@@ -81,8 +93,16 @@ async function atender(req: Request, url: URL, env: Entorno, ctx: ExecutionConte
 }
 
 async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, operacion: string, id: string): Promise<Response> {
+  // Otra página no puede usar la sesión de quien está en el panel.
+  const origen = req.headers.get('origin')
+  if (origen && origen !== url.origin) throw new ErrorApi(403, 'Petición rechazada.')
+
   if (req.method === 'GET') {
     if (operacion === 'catalogo') return leerCatalogo(env)
+    if (operacion === 'avisos' && req.headers.get('upgrade') === 'websocket') {
+      if (url.searchParams.has('panel')) await llamar(env, 'yo', await sesionDe(req), {})
+      return conectar(env, req)
+    }
     if (operacion === 'nota-foto' && id) {
       const r = JSON.parse(await llamar(env, 'foto_de_nota', await sesionDe(req), { foto: id })) as { existe: boolean }
       if (!r.existe) throw new ErrorApi(404, 'Esa foto ya no existe.')
@@ -91,22 +111,21 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
     throw new ErrorApi(404, 'Esa dirección no existe.')
   }
   if (req.method !== 'POST') throw new ErrorApi(405, 'Método no permitido.')
-  // Otra página no puede usar la sesión de quien está en el panel.
-  const origen = req.headers.get('origin')
-  if (origen && origen !== url.origin) throw new ErrorApi(403, 'Petición rechazada.')
 
   if (operacion === 'entrar') {
     const token = nuevoToken()
     const r = await llamar(env, 'entrar', await huella(token), await cuerpo(req))
     const { error } = JSON.parse(r) as { error?: string }
     if (error) throw new ErrorApi(401, error)
-    return json(r, 200, { 'set-cookie': cookie(token, CATORCE_DIAS, url) })
+    return json(r, 200, { 'set-cookie': cookie(token, url) })
+  }
+  if (operacion === 'salir') {
+    // El panel también lo pide al abrirse, por si quedó una sesión de una página que ya se cerró. Si no hay, no es un error.
+    const sesion = await sesionDe(req).catch(() => null)
+    if (sesion) await llamar(env, 'salir', sesion, {})
+    return json({ ok: true }, 200, { 'set-cookie': `${cookie('', url)}; Max-Age=0` })
   }
   const sesion = await sesionDe(req)
-  if (operacion === 'salir') {
-    await llamar(env, 'salir', sesion, {})
-    return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) })
-  }
 
   if (operacion === 'subir-foto') {
     const imagen = await esImagen(await req.arrayBuffer())
@@ -133,7 +152,7 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
       const pedido = operacion === 'subir-noche' ? { foto: id, noche: nuevo } : { id, vuelta: nuevo }
       const { sobran } = JSON.parse(await llamar(env, operacion.replace('subir-', 'poner_'), sesion, { ...pedido, peso: datos.byteLength })) as { sobran: string[] }
       // Lo que se reemplazó se borra cuando el catálogo ya enseña lo nuevo. Si no había nada, publica el panel al terminar.
-      if (sobran.length) ctx.waitUntil(publicarCatalogo(env).then(() => borrarArchivos(env, sobran)))
+      if (sobran.length) ctx.waitUntil(publicar(env).then(() => borrarArchivos(env, sobran)))
     } catch (error) {
       ctx.waitUntil(borrarArchivos(env, [nuevo, `${nuevo}-m`]))
       throw error
@@ -144,7 +163,7 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
     const funcion = operacion === 'quitar_foto' ? operacion : operacion.replace('quitar', 'poner')
     const { id, foto } = await cuerpo(req)
     const { sobran } = JSON.parse(await llamar(env, funcion, sesion, { id, foto })) as { sobran: string[] }
-    ctx.waitUntil(publicarCatalogo(env).then(() => borrarArchivos(env, sobran)))
+    ctx.waitUntil(publicar(env).then(() => borrarArchivos(env, sobran)))
     return json({ ok: true })
   }
   if (operacion === 'agregar_nota') {
@@ -164,14 +183,14 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
   if (operacion === 'publicar') {
     // El panel lo pide al terminar de subir varias fotos, para publicar una sola vez.
     const { visita } = JSON.parse(await llamar(env, 'yo', sesion, {})) as { visita: boolean }
-    if (!visita) ctx.waitUntil(publicarCatalogo(env))
+    if (!visita) ctx.waitUntil(publicar(env))
     return json({ ok: true })
   }
 
   const definida = Object.hasOwn(OPERACIONES, operacion) ? OPERACIONES[operacion] : undefined
   if (!definida) throw new ErrorApi(404, 'Esa operación no existe.')
   const r = await llamar(env, operacion, sesion, preparar(operacion, await cuerpo(req, LARGO_MAXIMO[operacion])))
-  if (definida.publica) ctx.waitUntil(publicarCatalogo(env))
+  if (definida === 'publica') ctx.waitUntil(publicar(env))
   return json(r)
 }
 
@@ -209,20 +228,14 @@ function nuevoToken(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' })[c]!)
 }
 
-/** En la base solo se guarda la huella: con una copia de la tabla no se puede entrar. */
-async function huella(token: string): Promise<string> {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
-  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 async function sesionDe(req: Request): Promise<string> {
+  // En la base solo se guarda la huella: con una copia de la tabla no se puede entrar.
   const token = /(?:^|;\s*)sesion=([\w-]{20,100})/.exec(req.headers.get('cookie') ?? '')?.[1]
   if (!token) throw new ErrorApi(401, 'Entra para continuar.')
   return huella(token)
 }
 
-/** JavaScript no puede leer esta cookie y otras páginas no la pueden usar. */
-function cookie(valor: string, segundos: number, url: URL): string {
-  const segura = url.protocol === 'https:' ? '; Secure' : ''
-  return `${COOKIE}=${valor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${segundos}${segura}`
+/** JavaScript no puede leer esta cookie y otras páginas no la pueden usar. No lleva fecha: se borra al cerrar el navegador. */
+function cookie(valor: string, url: URL): string {
+  return `${COOKIE}=${valor}; Path=/; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}`
 }

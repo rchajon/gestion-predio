@@ -78,6 +78,8 @@ export interface Predio {
 }
 
 export interface Publicado {
+  /** Cambia cuando cambia algo de lo demás. Una copia suelta no la tiene */
+  version?: string
   predio: Predio
   carros: Carro[]
 }

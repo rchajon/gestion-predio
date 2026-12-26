@@ -90,7 +90,7 @@ export const useRegistrarCompra = () => useRegistro((i: CompraInput) => api.regi
 export const useActualizarFicha = (id: string) => useRegistro((i: FichaInput) => api.actualizarFicha(id, i))
 export const useGuardarPublicacion = (id: string) => useRegistro((i: Publicacion) => api.guardarPublicacion(id, i))
 export const usePonerALaVenta = (id: string) => useRegistro((i: { fecha: number; precioPedido: number }) => api.ponerALaVenta(id, i))
-export const useRegresarAPreparacion = (id: string) => useRegistro(() => api.regresarAPreparacion(id))
+export const useSacarDeVenta = (id: string) => useRegistro((fase: 'preparacion' | 'reparacion') => api.sacarDeVenta(id, fase))
 export const useGuardarVenta = (id: string) =>
   useRegistro(({ motivo, ...i }: VentaInput & { motivo?: string }) => (motivo === undefined ? api.registrarVenta(id, i) : api.corregirVenta(id, { ...i, motivo })))
 export const useAnularVenta = (id: string) => useRegistro((motivo: string) => api.anularVenta(id, motivo))

@@ -39,5 +39,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
   },
   // Para programar: `npm run demo` en una terminal (la API) y `npm run dev` en otra.
-  server: { proxy: { '/api': 'http://localhost:8787', '/fotos': 'http://localhost:8787' } },
+  server: { proxy: { '/api': { target: 'http://localhost:8787', ws: true }, '/fotos': 'http://localhost:8787' } },
 })

@@ -1,6 +1,6 @@
 /** «¿Con cuánto cuentas?»: los carros en fila, del más barato al más caro. Al mover el precio se encienden los que alcanzan. */
 import { alcanzaPara, enEscalera, quetzales, sinAnio } from '../lib/carro.ts'
-import { el, html, poner, todos } from '../lib/html.ts'
+import { el, html, ponerSiCambia, todos } from '../lib/html.ts'
 import { rutaDe } from '../lib/rutas.ts'
 import { calma, limitar } from '../movimiento.ts'
 import type { Carro } from '../tipos.ts'
@@ -11,28 +11,14 @@ const MINIMO = 4
 /** Cuánto hay que mover el dedo sobre la fila para pasar al siguiente, en pixeles. */
 const PASO = 44
 
-export function iniciarAlcance(carros: Carro[], verHasta: (precio: number) => void) {
-  const fila = enEscalera(carros)
-  if (fila.length < MINIMO) return
+export function iniciarAlcance(verHasta: (precio: number) => void) {
   const seccion = el('alcance')
   const hilera = el('hilera')
   const tengo = el<HTMLInputElement>('tengo')
-  const ultimo = fila.length - 1
-  poner(
-    hilera,
-    html`${fila.map((c) => {
-      const { url, noche } = c.fotos[0]
-      return html`<a href="${rutaDe(c.id)}" tabindex="-1" draggable="false">
-        <img src="${noche ? chica(url) : url}" alt="" loading="lazy" decoding="async" draggable="false" />
-        <span>${sinAnio(c)}<b>${quetzales(c.precio)}</b></span>
-      </a>`
-    })}`,
-  )
-  const lugares = todos<HTMLAnchorElement>('a', hilera)
-  seccion.style.setProperty('--n', String(fila.length))
-  tengo.max = String(ultimo)
-  seccion.hidden = false
-
+  let carros: Carro[] = []
+  let fila: Carro[] = []
+  let lugares: HTMLAnchorElement[] = []
+  let ultimo = 0
   let en = 0
   function llegar(i: number) {
     en = i
@@ -51,16 +37,15 @@ export function iniciarAlcance(carros: Carro[], verHasta: (precio: number) => vo
   }
 
   // La primera vez que se ve, las luces se prenden solas hasta la mitad: así se entiende qué hace el control.
-  const mitad = Math.floor(ultimo / 2)
+  const mitad = () => Math.floor(ultimo / 2)
   let reloj = 0
   const parar = () => clearInterval(reloj)
-  llegar(calma.matches ? mitad : 0)
   if (!calma.matches)
     new IntersectionObserver(
       ([visto], vigia) => {
         if (!visto.isIntersecting) return
         vigia.disconnect()
-        if (en === 0) reloj = window.setInterval(() => (en < mitad ? llegar(en + 1) : parar()), 170)
+        if (en === 0) reloj = window.setInterval(() => (en < mitad() ? llegar(en + 1) : parar()), 170)
       },
       { threshold: 0.6 },
     ).observe(hilera)
@@ -93,4 +78,28 @@ export function iniciarAlcance(carros: Carro[], verHasta: (precio: number) => vo
     llegar(i)
   })
   el('verlos').addEventListener('click', () => verHasta(fila[en].precio))
+
+  return (nuevos: Carro[]) => {
+    const precio = fila[en]?.precio
+    carros = nuevos
+    fila = enEscalera(carros)
+    ultimo = fila.length - 1
+    seccion.hidden = fila.length < MINIMO
+    if (seccion.hidden) return
+    ponerSiCambia(
+      hilera,
+      html`${fila.map((c) => {
+        const { url, noche } = c.fotos[0]
+        return html`<a href="${rutaDe(c.id)}" tabindex="-1" draggable="false">
+          <img src="${noche ? chica(url) : url}" alt="" loading="lazy" decoding="async" draggable="false" />
+          <span>${sinAnio(c)}<b>${quetzales(c.precio)}</b></span>
+        </a>`
+      })}`,
+    )
+    lugares = todos<HTMLAnchorElement>('a', hilera)
+    seccion.style.setProperty('--n', String(fila.length))
+    tengo.max = String(ultimo)
+    // Si ya estaba en un precio, se queda en el carro que más se le acerca.
+    llegar(precio === undefined ? (calma.matches ? mitad() : 0) : Math.max(0, fila.findLastIndex((c) => c.precio <= precio)))
+  }
 }

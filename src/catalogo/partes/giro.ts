@@ -13,28 +13,19 @@ const NOCHE = '7, 12, 22'
 /** En qué parte del recorrido cambia el texto. */
 const CAMBIOS = [0.24, 0.47, 0.7]
 
-export function iniciarGiro(c: Carro) {
+/** Devuelve cómo enseñar un carro. Sin carro, la sección se esconde. */
+export function iniciarGiro() {
   const seccion = el('vuelta')
   const lienzo = el<HTMLCanvasElement>('giro')
   const dib = lienzo.getContext('2d')!
-  const cuadros: HTMLImageElement[] = []
+  let carro: Carro | undefined
+  let cuadros: HTMLImageElement[] = []
   let datos: Encabezado | null = null
-  let bajando = false
+  /** La vuelta que se está bajando o ya se bajó. */
+  let bajada: string | null = null
   let ultimo = -1
-
-  seccion.hidden = false
-  lienzo.setAttribute('aria-label', `${nombre(c)} visto de frente, de lado y por atrás`)
-  poner(
-    el('pasos'),
-    html`${momentos(c).map(({ titulo, texto }, i) =>
-      i === 0
-        ? html`<div class="paso ve"><h2>${titulo}</h2><p>${texto}. <span class="mueve">Sigue bajando y dale la vuelta.</span></p></div>`
-        : i < 3
-          ? html`<div class="paso"><h3>${titulo}</h3><p>${texto}</p></div>`
-          : html`<div class="paso"><h3>${titulo}</h3><div class="botones"><a class="b lleno" href="${rutaDe(c.id)}">Ver este carro</a>${c.tiktok && html`<a class="b hueco" href="${c.tiktok}" target="_blank" rel="noopener">Ver el video</a>`}</div></div>`,
-    )}`,
-  )
-  const pasos = todos('.paso', seccion)
+  let pasos: HTMLElement[] = []
+  let paso = 0
 
   async function* leer(archivo: string) {
     if (suelta) return yield* cuadrosSueltos(archivo)
@@ -44,17 +35,21 @@ export function iniciarGiro(c: Carro) {
 
   /** Un solo archivo con todos los cuadros. Los primeros en llegar están repartidos por toda la vuelta: ya se puede girar. */
   async function bajar() {
-    if (bajando) return
-    bajando = true
-    const archivo = innerWidth < 700 ? chica(c.vuelta!) : c.vuelta!
-    for await (const { encabezado, cuadro, imagen } of leer(archivo)) {
+    const vuelta = carro!.vuelta!
+    if (bajada === vuelta) return
+    bajada = vuelta
+    cuadros = []
+    datos = null
+    for await (const { encabezado, cuadro, imagen } of leer(innerWidth < 700 ? chica(vuelta) : vuelta)) {
+      if (bajada !== vuelta) return // Ya se enseña otra.
       datos = encabezado
       cuadros[cuadro] = imagen
       ultimo = -1
       mover()
       if (calma.matches) return // Quieto: con un cuadro basta.
     }
-    if (datos) return
+    if (datos || bajada !== vuelta) return
+    bajada = null
     seccion.hidden = true
     medir()
   }
@@ -99,7 +94,6 @@ export function iniciarGiro(c: Carro) {
 
   let desde = 0
   let mide = 0
-  let paso = 0
   alBajar({
     medir() {
       desde = lugarDe(seccion)
@@ -127,4 +121,24 @@ export function iniciarGiro(c: Carro) {
       }
     },
   })
+
+  return (c: Carro | undefined) => {
+    carro = c
+    seccion.hidden = !c
+    if (!c) return
+    ultimo = -1
+    lienzo.setAttribute('aria-label', `${nombre(c)} visto de frente, de lado y por atrás`)
+    poner(
+      el('pasos'),
+      html`${momentos(c).map(({ titulo, texto }, i) => {
+        const clase = i === paso ? 'paso ve' : 'paso'
+        return i === 0
+          ? html`<div class="${clase}"><h2>${titulo}</h2><p>${texto}. <span class="mueve">Sigue bajando y dale la vuelta.</span></p></div>`
+          : i < 3
+            ? html`<div class="${clase}"><h3>${titulo}</h3><p>${texto}</p></div>`
+            : html`<div class="${clase}"><h3>${titulo}</h3><div class="botones"><a class="b lleno" href="${rutaDe(c.id)}">Ver este carro</a>${c.tiktok && html`<a class="b hueco" href="${c.tiktok}" target="_blank" rel="noopener">Ver el video</a>`}</div></div>`
+      })}`,
+    )
+    pasos = todos('.paso', seccion)
+  }
 }

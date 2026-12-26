@@ -1,7 +1,7 @@
 /** Todos los carros, con sus filtros. */
 import { advertencia, enCorto, ESTADOS, quetzales, sinAnio, type Estado } from '../lib/carro.ts'
 import { cuantosFiltros, enOrden, escala, ORDENES, pasa, SIN_FILTROS, type Filtros, type Orden } from '../lib/filtros.ts'
-import { el, html, poner, todos } from '../lib/html.ts'
+import { el, html, poner, ponerSiCambia, todos } from '../lib/html.ts'
 import { rutaDe } from '../lib/rutas.ts'
 import { calma, conTransicion } from '../movimiento.ts'
 import type { Carro } from '../tipos.ts'
@@ -19,61 +19,90 @@ const carrosDicho = (n: number) => `${n} ${n === 1 ? 'carro' : 'carros'}`
 
 /** Lo que otras partes de la página le piden a la lista: que se quede con unos carros y baje hasta ellos. */
 interface Lista {
+  mostrar: (carros: Carro[]) => void
   buscar: (texto: string) => void
   hasta: (precio: number) => void
 }
 
-export function iniciarLista(carros: Carro[]): Lista {
+/** Cuánto se queda en su lugar un carro que se acaba de vender, para que se vea cómo pierde el color. Después se va al final. */
+const DESPEDIDA = 1400
+
+export function iniciarLista(): Lista {
   const patio = el('patio')
   const filtro = el<HTMLFormElement>('filtro')
-
-  if (!carros.length) {
-    filtro.hidden = true
-    el('lema').textContent = 'Todavía no hay carros publicados. Escríbenos y te decimos qué viene en camino.'
-    return { buscar() {}, hasta() {} }
-  }
-  poner(
-    patio,
-    html`${carros.map((c) => {
-      const ojo = c.vendido ? '' : advertencia(c)
-      return html`<article class="carro sube${c.vendido && ' vendido'}" data-id="${c.id}">
-        ${c.fotos.length ? html`<div class="foto">${imagen(c, c.fotos[0], '(max-width: 560px) 92vw, (max-width: 999px) 46vw, 30vw')}</div>` : html`<div class="foto sin">Fotos en camino</div>`}
-        <div class="dato">
-          <h3><a href="${rutaDe(c.id)}">${sinAnio(c)}</a></h3>
-          <b>${c.vendido ? 'Vendido' : quetzales(c.precio)}</b>
-          <p>${c.anio}. ${enCorto(c)}${ojo && html`. <em>${ojo}</em>`}</p>
-        </div>
-      </article>`
-    })}
-      <div id="nada" hidden><h3>Hoy no hay uno así</h3><p>Quita un filtro o cambia el precio.</p><button class="b lleno" type="button" data-limpia>Ver todos</button></div>`,
-  )
-
-  const tarjetas = new Map(todos('.carro', patio).map((t) => [t.dataset.id!, t]))
-  const aLaVenta = carros.filter((c) => !c.vendido)
-  const paradas = escala((aLaVenta.length ? aLaVenta : carros).map((c) => c.precio))
-  const ultima = paradas.length - 1
+  const lema = el('lema').textContent
+  const tarjetas = new Map<string, HTMLElement>()
+  let carros: Carro[] = []
+  let paradas: number[] = []
+  let ultima = 0
   const elegido: Filtros = { ...SIN_FILTROS }
   let orden: Orden = 'recientes'
+  poner(patio, html`<div id="nada" hidden><h3>Hoy no hay uno así</h3><p>Quita un filtro o cambia el precio.</p><button class="b lleno" type="button" data-limpia>Ver todos</button></div>`)
+
+  // ---------------------------------------------------------------- Carros
+  /** Pone la tarjeta como está el carro hoy. Lo que no cambió no se toca. */
+  function ponerTarjeta(c: Carro) {
+    let t = tarjetas.get(c.id)
+    if (!t) {
+      t = document.createElement('article')
+      t.className = 'carro'
+      t.dataset.id = c.id
+      poner(t, html`<div class="foto"></div><div class="dato"></div>`)
+      tarjetas.set(c.id, t)
+    }
+    const [foto, dato] = [t.firstElementChild!, t.lastElementChild!]
+    const ojo = c.vendido ? '' : advertencia(c)
+    t.classList.toggle('vendido', c.vendido)
+    foto.classList.toggle('sin', !c.fotos.length)
+    ponerSiCambia(foto, c.fotos.length ? imagen(c, c.fotos[0], '(max-width: 560px) 92vw, (max-width: 999px) 46vw, 30vw') : html`Fotos en camino`)
+    ponerSiCambia(
+      dato,
+      html`<h3><a href="${rutaDe(c.id)}">${sinAnio(c)}</a></h3>
+        <b>${c.vendido ? 'Vendido' : quetzales(c.precio)}</b>
+        <p>${c.anio}. ${enCorto(c)}${ojo && html`. <em>${ojo}</em>`}</p>`,
+    )
+    return t
+  }
+
+  /** Ofrece los filtros que sirven con los carros de hoy. Lo que alguien ya eligió se queda, si todavía existe. */
+  function ponerFiltros() {
+    const estados = ESTADOS.filter((e) => e.valor === 'todos' || carros.some(e.cumple))
+    if (!estados.some((e) => e.valor === elegido.estado)) elegido.estado = 'todos'
+    el('estados').hidden = estados.length < 2
+    ponerSiCambia(el('estados'), html`${estados.map((e) => html`<button class="f" type="button" data-v="${e.valor}">${e.etiqueta}</button>`)}`)
+
+    for (const { id, de, todas } of LISTAS) {
+      const opciones = [...new Set<string>(carros.map(de))].sort((a, b) => a.localeCompare(b, 'es'))
+      if (!opciones.includes(elegido[id])) elegido[id] = ''
+      ponerSiCambia(el(id), html`<option value="">${todas}</option>${opciones.map((o) => html`<option>${o}</option>`)}`)
+      el(id).closest<HTMLElement>('.campo')!.hidden = opciones.length < 2
+    }
+    const anios = [...new Set(carros.map((c) => c.anio))].sort((a, b) => a - b)
+    if (!anios.includes(elegido.anioDesde)) elegido.anioDesde = 0
+    if (!anios.includes(elegido.anioHasta)) elegido.anioHasta = 0
+    ponerSiCambia(anioDesde, html`<option value="0">Desde</option>${anios.map((a) => html`<option>${a}</option>`)}`)
+    ponerSiCambia(anioHasta, html`<option value="0">Hasta</option>${anios.map((a) => html`<option>${a}</option>`)}`)
+    anioDesde.closest<HTMLElement>('.campo')!.hidden = anios.length < 2
+
+    const aLaVenta = carros.filter((c) => !c.vendido)
+    paradas = escala((aLaVenta.length ? aLaVenta : carros).map((c) => c.precio))
+    ultima = paradas.length - 1
+    menor.max = mayor.max = String(ultima)
+    menor.closest<HTMLElement>('.campo')!.hidden = ultima < 2
+    const desde = paradas.findLast((p) => p <= elegido.precioDesde) ?? 0
+    elegido.precioDesde = desde > paradas[0] ? desde : 0
+    if (elegido.precioHasta >= (paradas.at(-1) ?? 0)) elegido.precioHasta = 0
+  }
 
   // ---------------------------------------------------------------- Controles
-  const estados = ESTADOS.filter((e) => e.valor === 'todos' || carros.some(e.cumple))
-  el('estados').hidden = estados.length < 2
-  poner(el('estados'), html`${estados.map((e) => html`<button class="f" type="button" data-v="${e.valor}">${e.etiqueta}</button>`)}`)
-  for (const { id, de, todas } of LISTAS) {
-    const opciones = [...new Set(carros.map(de))].sort((a, b) => a.localeCompare(b, 'es'))
+  for (const { id } of LISTAS) {
     const lista = el<HTMLSelectElement>(id)
-    poner(lista, html`<option value="">${todas}</option>${opciones.map((o) => html`<option>${o}</option>`)}`)
-    lista.closest<HTMLElement>('.campo')!.hidden = opciones.length < 2
     lista.addEventListener('change', () => {
       elegido[id] = lista.value
       acomodar()
     })
   }
-  const anios = [...new Set(carros.map((c) => c.anio))].sort((a, b) => a - b)
   const [anioDesde, anioHasta] = [el<HTMLSelectElement>('desde'), el<HTMLSelectElement>('hasta')]
-  poner(anioDesde, html`<option value="0">Desde</option>${anios.map((a) => html`<option>${a}</option>`)}`)
-  poner(anioHasta, html`<option value="0">Hasta</option>${anios.map((a) => html`<option>${a}</option>`)}`)
-  anioDesde.closest<HTMLElement>('.campo')!.hidden = anios.length < 2
   for (const [lista, clave, otra] of [[anioDesde, 'anioDesde', 'anioHasta'], [anioHasta, 'anioHasta', 'anioDesde']] as const)
     lista.addEventListener('change', () => {
       elegido[clave] = Number(lista.value)
@@ -82,8 +111,6 @@ export function iniciarLista(carros: Carro[]): Lista {
       acomodar()
     })
   const [menor, mayor] = [el<HTMLInputElement>('menor'), el<HTMLInputElement>('mayor')]
-  menor.max = mayor.max = String(ultima)
-  menor.closest<HTMLElement>('.campo')!.hidden = ultima < 2
   poner(el('orden'), html`${ORDENES.map((o) => html`<option value="${o.valor}">${o.etiqueta}</option>`)}`)
 
   /** Pone los controles como está lo elegido y dice qué carros quedan. */
@@ -121,9 +148,15 @@ export function iniciarLista(carros: Carro[]): Lista {
     vistas.forEach((t, i) => t.classList.toggle('medio', i % 3 === 1 && vistas.length > 2))
   }
   function acomodar() {
+    clearTimeout(despedida)
     const quedan = pintar()
     const cambio = () => {
       const enFila = enOrden(carros, orden).map((c) => tarjetas.get(c.id)!)
+      for (const [id, t] of tarjetas) {
+        if (carros.some((c) => c.id === id)) continue
+        t.remove()
+        tarjetas.delete(id)
+      }
       patio.prepend(...enFila)
       for (const t of enFila) {
         t.hidden = !quedan.has(t.dataset.id!)
@@ -172,9 +205,25 @@ export function iniciarLista(carros: Carro[]): Lista {
     void acomodar()
   })
 
-  el('lema').hidden = !carros.some((c) => c.vendido)
-  pintar()
-  escalonar([...tarjetas.values()])
+  let despedida = 0
+  let dibujada = false
+  function mostrar(nuevos: Carro[]) {
+    const seVendio = nuevos.some((c) => c.vendido && carros.some((x) => x.id === c.id && !x.vendido))
+    carros = nuevos
+    filtro.hidden = !carros.length
+    el('lema').textContent = carros.length ? lema : 'Todavía no hay carros publicados. Escríbenos y te decimos qué viene en camino.'
+    el('lema').hidden = carros.length > 0 && !carros.some((c) => c.vendido)
+    const enFila = carros.map(ponerTarjeta)
+    ponerFiltros()
+    if (!dibujada) {
+      dibujada = true
+      patio.prepend(...enFila)
+      for (const t of enFila) t.classList.add('sube')
+      pintar()
+      escalonar(enFila)
+    } else if (seVendio && !document.hidden) despedida = window.setTimeout(acomodar, DESPEDIDA)
+    else void acomodar()
+  }
   function bajar() {
     // Se baja a la lista cuando ya tiene los que son: si no, se vería el cambio a medio camino.
     void acomodar()
@@ -183,6 +232,7 @@ export function iniciarLista(carros: Carro[]): Lista {
     destino.scrollIntoView({ behavior: calma.matches ? 'instant' : 'smooth' })
   }
   return {
+    mostrar,
     buscar(texto) {
       elegido.texto = texto
       bajar()

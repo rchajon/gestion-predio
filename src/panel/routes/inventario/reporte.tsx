@@ -93,6 +93,7 @@ function ReporteInventario() {
 const TITULO: Record<FaseReporte, string> = {
   predio: 'Inventario del predio',
   preparacion: 'Inventario en preparación',
+  reparacion: 'Inventario en reparación',
   disponible: 'Inventario a la venta',
 }
 

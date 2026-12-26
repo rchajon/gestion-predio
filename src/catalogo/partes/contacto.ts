@@ -9,7 +9,24 @@ import { enElMapa, enTikTok } from './encabezado.ts'
 const telefono = (t: string) => html`<a href="tel:+${t}">${fmtTelefono(t)}</a>`
 const conIcono = (cual: Icono, contenido: Marcado) => html`<li>${icono(cual)}${contenido}</li>`
 
-export function iniciarContacto(predio: Predio) {
+export function iniciarContacto() {
+  let predio: Predio
+  const [quien, que, enviar] = [el<HTMLInputElement>('cnombre'), el<HTMLTextAreaElement>('ctexto'), el<HTMLAnchorElement>('cenviar')]
+  const alDia = () => ponerWhatsapp(enviar, predio, predio.whatsapp, paraPreguntar(quien.value, que.value))
+  el('fcontacto').addEventListener('input', alDia)
+  el('fcontacto').addEventListener('submit', (e) => {
+    e.preventDefault()
+    enviar.click()
+  })
+  return (nuevo: Predio) => {
+    predio = nuevo
+    pintar(predio)
+    el('fcontacto').hidden = !predio.whatsapp && !predio.ejemplo
+    alDia()
+  }
+}
+
+function pintar(predio: Predio) {
   const mapa = predio.direccion && html`<a href="${enElMapa(predio)}" target="_blank" rel="noopener">${predio.direccion}</a>`
   const correo = predio.correo && html`<a href="mailto:${predio.correo}">${predio.correo}</a>`
 
@@ -44,14 +61,4 @@ export function iniciarContacto(predio: Predio) {
     enlace.hidden = !predio.whatsapp && !predio.ejemplo
     ponerWhatsapp(enlace, predio, predio.whatsapp, paraComprar(null, [], ''))
   }
-
-  const [quien, que, enviar] = [el<HTMLInputElement>('cnombre'), el<HTMLTextAreaElement>('ctexto'), el<HTMLAnchorElement>('cenviar')]
-  const alDia = () => ponerWhatsapp(enviar, predio, predio.whatsapp, paraPreguntar(quien.value, que.value))
-  el('fcontacto').addEventListener('input', alDia)
-  el('fcontacto').addEventListener('submit', (e) => {
-    e.preventDefault()
-    enviar.click()
-  })
-  el('fcontacto').hidden = !predio.whatsapp && !predio.ejemplo
-  alDia()
 }

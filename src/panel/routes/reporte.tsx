@@ -11,7 +11,7 @@ import { FiltroSelect } from '@/components/filter-bar'
 import { Button } from '@/components/ui/button'
 import { soloDueno } from '@/lib/acceso'
 import { MES_ACTUAL, MES_REPORTE_DEFAULT, inicioDeClave, validarReporte } from '@/lib/filtros'
-import { fmtDias, fmtEntero, fmtFecha, fmtMesCorto, fmtMesLargo, fmtPct, fmtQ, fmtQCorto, variacion } from '@/lib/format'
+import { fmtDias, fmtEntero, fmtFecha, fmtMesCorto, fmtMesLargo, fmtMesTitulo, fmtPct, fmtQ, fmtQCorto, variacion } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/reporte')({
@@ -46,7 +46,7 @@ function Reporte() {
 
   const opciones = (meses.data ?? [mes]).map((clave) => ({
     valor: clave,
-    etiqueta: `${fmtMesLargo(inicioDeClave(clave))}${clave === MES_ACTUAL ? ' (en curso)' : ''}`,
+    etiqueta: `${fmtMesTitulo(inicioDeClave(clave))}${clave === MES_ACTUAL ? ' (en curso)' : ''}`,
   }))
 
   return (
@@ -211,7 +211,7 @@ function BarrasMeses({ meses, actual }: { meses: ReporteMesData['meses']; actual
   const max = Math.max(1, ...meses.map((m) => m.ganancia))
   return (
     <figure>
-      <div className="flex h-40 items-end gap-2 border-b" role="img" aria-label={meses.map((m) => `${fmtMesLargo(m.mes)}: ${fmtQ(m.ganancia)}`).join('. ')}>
+      <div className="flex h-40 items-end gap-2 border-b" role="img" aria-label={meses.map((m) => `${fmtMesTitulo(m.mes)}: ${fmtQ(m.ganancia)}`).join('. ')}>
         {meses.map((m) => (
           <div key={m.mes} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[11px] whitespace-nowrap text-muted-foreground">{fmtQCorto(m.ganancia)}</span>

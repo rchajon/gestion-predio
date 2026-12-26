@@ -14,6 +14,11 @@
     // Fotos, catálogo publicado y copias. Cloudflare lo crea la primera vez que se publica.
     { "binding": "ARCHIVOS", "id": "64a19b75b7604ba79b7b188b8e2d0032" },
   ],
+  // Avisa a las páginas abiertas cuando algo cambia (servidor/avisos.ts). También entra en el plan gratis.
+  "durable_objects": {
+    "bindings": [{ "name": "AVISOS", "class_name": "Avisos" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Avisos"] }],
   "vars": {
     // El almacén gratis es de 1,000 MB por cuenta de Cloudflare. Si una cuenta tiene varios predios, reparte este número entre ellos.
     "MB_FOTOS": 800,

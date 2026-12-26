@@ -11,6 +11,9 @@ export class ErrorApi extends Error {
   }
 }
 
+/** Con esto el servidor sabe qué ventana hizo un cambio, y no se lo avisa a ella misma (ver main.tsx). */
+export const VENTANA = Math.random().toString(36).slice(2)
+
 let alTerminarSesion = () => {}
 /** Qué hacer cuando la sesión ya no vale (ver main.tsx). */
 export const avisarSinSesion = (fn: () => void) => void (alTerminarSesion = fn)
@@ -22,7 +25,7 @@ export async function llamar<T>(operacion: string, datos: unknown = {}): Promise
     r = await fetch(`/api/${operacion}`, {
       method: 'POST',
       body: binario ? datos : JSON.stringify(datos),
-      headers: binario ? undefined : { 'content-type': 'application/json' },
+      headers: { 'x-ventana': VENTANA, ...(!binario && { 'content-type': 'application/json' }) },
     })
   } catch {
     throw new ErrorApi(0, 'No hay conexión con el sistema. Revisa tu internet y vuelve a intentarlo.')

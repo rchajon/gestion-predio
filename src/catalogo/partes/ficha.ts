@@ -7,15 +7,18 @@ import { enlaceDe, idDeRuta, inicio, rutaActual, rutaDe, suelta } from '../lib/r
 import { conTransicion } from '../movimiento.ts'
 import type { Carro, Predio } from '../tipos.ts'
 import { avisar } from './aviso.ts'
-import { ponerCarrusel } from './carrusel.ts'
+import { ponerCarrusel, type Carrusel } from './carrusel.ts'
 import { enElMapa } from './encabezado.ts'
 import { activarPago, formularioDePago } from './tratos.ts'
 
-export function iniciarFicha(carros: Carro[], predio: Predio) {
+export function iniciarFicha() {
   const ficha = el<HTMLDialogElement>('ficha')
   const lupa = el<HTMLDialogElement>('ampliada')
   const titulo = document.title
+  let carros: Carro[] = []
+  let predio: Predio
   let abierto: string | null = null
+  let carrusel: Carrusel | null = null
   /** Se abrió desde esta página: al cerrar se vuelve con «atrás» y al mismo punto. */
   let desdeAqui = false
   let lugar = 0
@@ -63,12 +66,13 @@ export function iniciarFicha(carros: Carro[], predio: Predio) {
     document.getElementById('comparte')?.addEventListener('click', () => void compartir(c))
     document.getElementById('otros')?.addEventListener('click', volver)
 
+    carrusel = null
     if (c.fotos.length) {
-      const chico = ponerCarrusel(el('vista'), c, (i) => {
+      carrusel = ponerCarrusel(el('vista'), c, (i) => {
         poner(lupa, html`<div id="grande"></div><button class="flecha cierra" type="button" aria-label="Cerrar">${icono('cerrar')}</button>`)
         const grande = ponerCarrusel(el('grande'), c)
         lupa.querySelector('.cierra')!.addEventListener('click', () => lupa.close())
-        lupa.onclose = () => chico.ir(grande.actual(), true)
+        lupa.onclose = () => carrusel?.ir(grande.actual(), true)
         lupa.showModal()
         grande.ir(i, true)
       })
@@ -180,9 +184,29 @@ export function iniciarFicha(carros: Carro[], predio: Predio) {
   })
   addEventListener('popstate', seguirRuta)
 
-  if (!seguirRuta()) {
-    history.replaceState(null, '', inicio())
-    el('carros').scrollIntoView({ behavior: 'instant' })
-    avisar('Ese carro ya no está en el catálogo. Estos son los que hay.')
+  /** El carro que alguien está viendo cambió: se pone al día sin moverle la página ni la foto. */
+  function ponerAlDia(antes: Carro, c: Carro) {
+    const [bajado, foto] = [ficha.scrollTop, carrusel?.actual() ?? 0]
+    llenar(c)
+    carrusel?.ir(foto, true)
+    ficha.scrollTop = bajado
+    if (c.vendido && !antes.vendido) avisar('Este carro se acaba de vender.')
+  }
+
+  return (nuevos: Carro[], nuevo: Predio) => {
+    const [antes, primera] = [carros.find((c) => c.id === abierto), !predio]
+    const igual = JSON.stringify(predio) === JSON.stringify(nuevo)
+    carros = nuevos
+    predio = nuevo
+    const ahora = carros.find((c) => c.id === abierto)
+    if (primera) {
+      if (seguirRuta()) return
+      history.replaceState(null, '', inicio())
+      el('carros').scrollIntoView({ behavior: 'instant' })
+      avisar('Ese carro ya no está en el catálogo. Estos son los que hay.')
+    } else if (antes && !ahora) {
+      volver()
+      avisar('Ese carro ya no está en el catálogo.')
+    } else if (antes && ahora && !(igual && JSON.stringify(antes) === JSON.stringify(ahora))) ponerAlDia(antes, ahora)
   }
 }

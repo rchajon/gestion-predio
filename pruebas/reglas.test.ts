@@ -104,7 +104,7 @@ describe('un vendedor', () => {
 
   it('no puede usar lo que es del dueño', async () => {
     const id = await comprar()
-    for (const o of ['resumen', 'reporte_mes', 'meses_reporte', 'reporte_inventario', 'ajustes', 'guardar_ajustes', 'guardar_usuario', 'registrar_compra', 'actualizar_ficha', 'a_la_venta', 'a_preparacion', 'corregir_venta', 'anular_venta', 'agregar_gasto', 'anular_gasto', 'asignar_cliente'])
+    for (const o of ['resumen', 'reporte_mes', 'meses_reporte', 'reporte_inventario', 'ajustes', 'guardar_ajustes', 'guardar_usuario', 'registrar_compra', 'actualizar_ficha', 'a_la_venta', 'sacar_de_venta', 'corregir_venta', 'anular_venta', 'agregar_gasto', 'anular_gasto', 'asignar_cliente'])
       expect(await rechazo(p.pedir(V, o, { id })), o).toBe('PA403')
   })
 
@@ -154,6 +154,60 @@ describe('el acceso', () => {
   })
 })
 
+describe('un carro que sale de la venta', () => {
+  it('pasa a preparación o a reparación, conserva su precio y vuelve a la venta', async () => {
+    const id = await comprar()
+    const estado = async () => {
+      const v = await p.pedir(D, 'vehiculo', { id })
+      return [v.fase, v.precioPedido, v.historial[0].texto]
+    }
+    const conteo = async (fase: string) => (await p.pedir(D, 'inventario', { fase })).conteos
+    await p.pedir(D, 'sacar_de_venta', { id, fase: 'reparacion' })
+    expect(await estado()).toEqual(['reparacion', null, 'Lo pasó a reparación'])
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 95_000 })
+    expect((await estado()).slice(0, 2)).toEqual(['disponible', 95_000])
+
+    const antes = await conteo('predio')
+    await p.pedir(D, 'sacar_de_venta', { id, fase: 'reparacion' })
+    expect(await estado()).toEqual(['reparacion', 95_000, 'Lo pasó a reparación. Pedía Q95,000'])
+    expect(await publicado(id)).toBeUndefined()
+    const { filas, total, conteos } = await p.pedir(D, 'inventario', { fase: 'reparacion' })
+    expect([filas.map((f: { id: string }) => f.id), total]).toEqual([[id], 1])
+    expect(conteos).toEqual({ ...antes, reparacion: antes.reparacion + 1, disponible: antes.disponible - 1 })
+    expect((await p.pedir(D, 'resumen', { rango: 'mes' })).sinVender.enReparacion).toBe(1)
+    expect((await p.pedir(D, 'reporte_inventario', { fase: 'reparacion' })).filas.length).toBe(1)
+
+    await p.pedir(D, 'sacar_de_venta', { id, fase: 'preparacion' })
+    expect(await estado()).toEqual(['preparacion', 95_000, 'Lo pasó a preparación'])
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(0), precioPedido: 95_000 })
+    expect(await estado()).toEqual(['disponible', 95_000, 'Lo puso a la venta en Q95,000'])
+  })
+
+  it('no aplica a uno vendido, y al vender uno que estaba en el taller deja de estarlo', async () => {
+    const id = await comprar()
+    expect(await rechazo(p.pedir(D, 'sacar_de_venta', { id, fase: 'vendido' }))).toBe('PA422')
+    await p.pedir(D, 'sacar_de_venta', { id, fase: 'reparacion' })
+    await p.pedir(D, 'registrar_venta', { id, ...venta() })
+    expect(await rechazo(p.pedir(D, 'sacar_de_venta', { id, fase: 'reparacion' }))).toBe('PA409')
+    await p.pedir(D, 'anular_venta', { id, motivo: 'Se arrepintió' })
+    expect((await p.pedir(D, 'vehiculo', { id })).fase).toBe('disponible')
+  })
+})
+
+describe('la sesión', () => {
+  it('dura 12 horas sin uso, y usarla la renueva', async () => {
+    const quedan = async () => Number((await p.base.consultar(`select extract(epoch from vence - now()) / 3600 from app.sesiones where token = 'corta'`))[0]?.[0])
+    const faltando = (horas: number) => p.base.consultar(`update app.sesiones set vence = now() + make_interval(hours => $1) where token = 'corta'`, [horas])
+    await p.pedir('corta', 'entrar', { correo: 'ventas@prueba.com', clave: 'clave-ventas' })
+    expect(await quedan()).toBeCloseTo(12, 1)
+    await faltando(2)
+    await p.pedir('corta', 'yo')
+    expect(await quedan()).toBeCloseTo(12, 1)
+    await faltando(-1)
+    expect(await rechazo(p.pedir('corta', 'yo'))).toBe('PA401')
+  })
+})
+
 describe('el catálogo público', () => {
   it('solo muestra lo que está a la venta y nunca datos internos', async () => {
     const id = await comprar({ ficha: { ...ficha, vin: 'JTDBR32E720012345' } })
@@ -167,7 +221,7 @@ describe('el catálogo público', () => {
     ])
     await p.pedir(D, 'a_la_venta', { id, precioPedido: 95_000 })
     expect((await publicado(id)).precio).toBe(95_000)
-    await p.pedir(D, 'a_preparacion', { id })
+    await p.pedir(D, 'sacar_de_venta', { id, fase: 'preparacion' })
     expect(await publicado(id)).toBeUndefined()
   })
 
@@ -261,6 +315,21 @@ describe('cómo se enseña un carro', () => {
 })
 
 describe('los clientes', () => {
+  it('la lista dice cuánto compró y vendió cada uno, y al vendedor no le llega lo que se pagó', async () => {
+    const { id: quien } = await p.pedir(D, 'guardar_cliente', persona({ nombres: 'Marta', apellidos: 'Solís', documento: '3000000000101' }))
+    await comprar({ precioCompra: 7_000_000, proveedorId: quien })
+    await comprar({ precioCompra: 3_000_000, proveedorId: quien })
+    const suyo = await comprar({ modelo: 'Hilux', version: '', anio: 2020 })
+    await p.pedir(D, 'registrar_venta', { id: suyo, ...venta({ precio: 150_000, compradorId: quien }) })
+    const primera = async (sesion: string) => (await p.pedir(sesion, 'clientes', { orden: 'monto' })).filas[0]
+    expect(await primera(D)).toMatchObject({ id: quien, vendio: 2, vendioMonto: 10_000_000, compro: 1, comproMonto: 150_000, comproAuto: 'Toyota Hilux 2020' })
+    const fila = (await p.pedir(V, 'clientes', { q: 'marta solis' })).filas[0]
+    expect([fila.vendio, fila.vendioMonto, fila.comproMonto]).toEqual([2, null, 150_000])
+    // Una venta anulada ya no cuenta.
+    await p.pedir(D, 'anular_venta', { id: suyo, motivo: 'Se arrepintió' })
+    expect(await primera(D)).toMatchObject({ compro: 0, comproMonto: 0, comproAuto: null })
+  })
+
   it('no se repiten, y puede haber empresas y extranjeros', async () => {
     const intento = p.pedir(V, 'guardar_cliente', persona({ nombres: 'Otra', documento: '1000000000101' }))
     await expect(intento).rejects.toMatchObject({ code: 'PA422', detail: expect.stringContaining('Ya está registrado: Ana López') })
@@ -370,6 +439,17 @@ describe('la copia de seguridad', () => {
     const r = await nueva.pedir('N', 'resumen', { rango: 'mes' })
     expect(r.actual).toEqual((await p.pedir(D, 'resumen', { rango: 'mes' })).actual)
     await expect(restaurar(nueva.base, copia)).rejects.toThrow(/ya tiene datos/)
+    await nueva.base.cerrar()
+  })
+
+  it('una copia de antes de que existiera una columna también se restaura', async () => {
+    const copia = await p.comoApi('select app.copia()::text')
+    for (const v of copia.vehiculos) delete v.en_reparacion
+    for (const c of copia.configuracion) c.seguidores = 9_449
+    const nueva = await baseDePrueba()
+    await restaurar(nueva.base, copia)
+    const [[carros, enTaller]] = await nueva.base.consultar('select count(*), count(*) filter (where en_reparacion) from app.vehiculos')
+    expect([Number(carros), enTaller]).toEqual([copia.vehiculos.length, '0'])
     await nueva.base.cerrar()
   })
 })

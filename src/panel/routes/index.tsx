@@ -14,7 +14,7 @@ import { KpiCard, type Alerta } from '@/components/kpi-card'
 import { Panel } from '@/components/panel'
 import { soloDueno } from '@/lib/acceso'
 import { FILTROS_DEFAULT, RANGOS, validarFiltros, type Filtros } from '@/lib/filtros'
-import { fmtDias, fmtEntero, fmtFecha, fmtMesCorto, fmtMesLargo, fmtPct, fmtQ, fmtQCorto, variacion } from '@/lib/format'
+import { fmtDias, fmtEntero, fmtFecha, fmtMesCorto, fmtMesTitulo, fmtPct, fmtQ, fmtQCorto, variacion } from '@/lib/format'
 import { useTema } from '@/lib/tema'
 import { cn } from '@/lib/utils'
 
@@ -116,7 +116,7 @@ function Ganancia({ data }: { data: ResumenData }) {
         axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(244, 247, 252, 0.09)' } },
         formatter: (ps: { dataIndex: number }[]) => {
           const m = meses[ps[0].dataIndex]
-          return `<strong>${fmtMesLargo(m.mes)}</strong><br/>Ganancia: ${fmtQ(m.ganancia)}<br/>${fmtEntero(m.vendidos)} autos vendidos`
+          return `<strong>${fmtMesTitulo(m.mes)}</strong><br/>Ganancia: ${fmtQ(m.ganancia)}<br/>${fmtEntero(m.vendidos)} autos vendidos`
         },
       },
       xAxis: {
@@ -146,7 +146,7 @@ function Ganancia({ data }: { data: ResumenData }) {
     }
   }, [meses, periodo.desde, tema])
 
-  const resumenGrafico = `Ganancia por mes. ${meses.map((m) => `${fmtMesLargo(m.mes)}: ${fmtQ(m.ganancia)}`).join('. ')}`
+  const resumenGrafico = `Ganancia por mes. ${meses.map((m) => `${fmtMesTitulo(m.mes)}: ${fmtQ(m.ganancia)}`).join('. ')}`
 
   return (
     <section
@@ -260,7 +260,7 @@ function GastosPorMes({ data }: { data: ResumenData }) {
         axisPointer: { type: 'shadow', shadowStyle: { color: token('color-neutral-100') } },
         formatter: (ps: { dataIndex: number }[]) => {
           const m = meses[ps[0].dataIndex]
-          return `<strong>${fmtMesLargo(m.mes)}</strong><br/>Compra de autos: ${fmtQ(m.compras)}<br/>Otros gastos: ${fmtQ(m.otrosGastos)}<br/>Total: ${fmtQ(m.compras + m.otrosGastos)}`
+          return `<strong>${fmtMesTitulo(m.mes)}</strong><br/>Compra de autos: ${fmtQ(m.compras)}<br/>Otros gastos: ${fmtQ(m.otrosGastos)}<br/>Total: ${fmtQ(m.compras + m.otrosGastos)}`
         },
       },
       xAxis: { type: 'category', data: meses.map((m) => fmtMesCorto(m.mes)), ...ejeCategoria() },
@@ -274,7 +274,7 @@ function GastosPorMes({ data }: { data: ResumenData }) {
   }, [meses, tema])
 
   const resumenGrafico = `Gastos por mes. ${meses
-    .map((m) => `${fmtMesLargo(m.mes)}: compra de autos ${fmtQ(m.compras)}, otros gastos ${fmtQ(m.otrosGastos)}`)
+    .map((m) => `${fmtMesTitulo(m.mes)}: compra de autos ${fmtQ(m.compras)}, otros gastos ${fmtQ(m.otrosGastos)}`)
     .join('. ')}`
 
   return (

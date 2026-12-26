@@ -42,6 +42,8 @@ begin
    where s.token = p_sesion and s.vence > now() and x.activo;
   if u.id is null then perform fallar('PA401', 'Tu sesión terminó. Entra otra vez.'); end if;
   if p_rol is not null and u.rol <> p_rol then perform fallar('PA403', 'Solo el dueño puede hacer esto.'); end if;
+  -- Mientras se use, la sesión no vence. Se anota como mucho una vez por hora.
+  update sesiones set vence = now() + interval '12 hours' where token = p_sesion and vence < now() + interval '11 hours';
   perform set_config('app.usuario', u.id::text, true);
   -- Desde aquí PostgreSQL rechaza cualquier escritura de una visita, venga de la función que venga.
   if u.visita then perform set_config('transaction_read_only', 'on', true); end if;
@@ -71,7 +73,7 @@ begin
   end if;
   delete from intentos where correo = c;
   delete from sesiones where vence < now();
-  insert into sesiones (token, usuario_id, vence) values (p_token, u.id, now() + interval '14 days');
+  insert into sesiones (token, usuario_id, vence) values (p_token, u.id, now() + interval '12 hours');
   return como_json(u);
 end $$;
 
@@ -105,7 +107,7 @@ end $$;
 
 create or replace view app.v_autos as
 select v.*,
-       case when s.id is not null then 'vendido' when v.fecha_disponible is not null then 'disponible' else 'preparacion' end as fase,
+       case when s.id is not null then 'vendido' when v.fecha_disponible is not null then 'disponible' when v.en_reparacion then 'reparacion' else 'preparacion' end as fase,
        coalesce(g.total, 0) as total_gastos,
        v.precio_compra + coalesce(g.total, 0) as costo_total,
        -- Dinero que de verdad puso el predio: lo acordado en consignación no cuenta hasta que se paga.
@@ -222,7 +224,8 @@ begin
     'mesesExtendidos', n_meses < total_meses,
     'gastosPorTipo', coalesce((select jsonb_agg(jsonb_build_object('clave', tipo, 'monto', monto) order by monto desc) from gastos_por_tipo(utc(d), utc(h))), '[]'),
     'sinVender', (select jsonb_build_object('invertido', coalesce(sum(invertido), 0), 'unidades', count(*),
-                    'enPreparacion', count(*) filter (where fase = 'preparacion'), 'aLaVenta', count(*) filter (where fase = 'disponible'),
+                    'enPreparacion', count(*) filter (where fase = 'preparacion'), 'enReparacion', count(*) filter (where fase = 'reparacion'),
+                    'aLaVenta', count(*) filter (where fase = 'disponible'),
                     'atrasados', jsonb_build_object('unidades', count(*) filter (where dias > 60), 'invertido', coalesce(sum(invertido) filter (where dias > 60), 0)))
                     from v_autos where fase <> 'vendido')
       || jsonb_build_object('listaAtrasados', coalesce((select jsonb_agg(jsonb_build_object('id', vid(v.id), 'nombre', nombre(v), 'placa', v.placa,
@@ -301,10 +304,11 @@ begin
     select v as a from v_autos v
      where normal(concat_ws(' ', v.marca, v.modelo, v.version, v.anio, v.placa, vid(v.id), v.vin, v.color)) like all (t)
   ), cuenta as (
-    select count(*) as todos, count(*) filter (where (a).fase = 'preparacion') as prep,
+    select count(*) as todos, count(*) filter (where (a).fase = 'preparacion') as prep, count(*) filter (where (a).fase = 'reparacion') as rep,
            count(*) filter (where (a).fase = 'disponible') as disp, count(*) filter (where (a).fase = 'vendido') as vend from base
   ), total as (
-    select case f when 'todos' then todos when 'preparacion' then prep when 'disponible' then disp when 'vendido' then vend else prep + disp end as n from cuenta
+    select case f when 'todos' then todos when 'preparacion' then prep when 'reparacion' then rep when 'disponible' then disp when 'vendido' then vend else prep + rep + disp end as n
+      from cuenta
   ), pagina as (
     select least(pag, greatest(1, ceil(n / tam::numeric)::int)) as i, greatest(1, ceil(n / tam::numeric)::int) as de from total
   ), filas as (
@@ -318,7 +322,7 @@ begin
   select jsonb_build_object(
     'filas', coalesce((select jsonb_agg(como_json(a, u.rol = 'dueno') order by k) from filas, pagina where k > (i - 1) * tam and k <= i * tam), '[]'),
     'total', n, 'pagina', i, 'paginas', de,
-    'conteos', jsonb_build_object('todos', todos, 'predio', prep + disp, 'preparacion', prep, 'disponible', disp, 'vendido', vend))
+    'conteos', jsonb_build_object('todos', todos, 'predio', prep + rep + disp, 'preparacion', prep, 'reparacion', rep, 'disponible', disp, 'vendido', vend))
     into res from cuenta, total, pagina;
   return res;
 end $$;
@@ -474,21 +478,24 @@ begin
   if v.fase = 'vendido' then perform fallar('PA409', 'Este vehículo ya se vendió.'); end if;
   if coalesce(precio, 0) <= 0 then perform fallar('PA422', 'El precio de venta debe ser mayor que cero.'); end if;
   cuando := case when v.fecha_disponible is null then fecha_valida((p ->> 'fecha')::numeric, v.fecha_compra, 'La fecha') else v.fecha_disponible end;
-  update vehiculos set fecha_disponible = cuando, precio_pedido = precio where id = v.id;
-  if v.precio_pedido is null then perform anotar(v.id, u.id, 'Lo puso a la venta en ' || quetzales(precio));
+  update vehiculos set fecha_disponible = cuando, precio_pedido = precio, en_reparacion = false where id = v.id;
+  if v.fase <> 'disponible' then perform anotar(v.id, u.id, 'Lo puso a la venta en ' || quetzales(precio));
   elsif v.precio_pedido <> precio then perform anotar(v.id, u.id, format('Cambió el precio de %s a %s', quetzales(v.precio_pedido), quetzales(precio)));
   end if;
   return '{"ok": true}';
 end $$;
 
-/* Devuelve el carro al taller: sale del catálogo hasta que se ponga a la venta otra vez. */
-create or replace function app.a_preparacion(p_sesion text, p jsonb) returns jsonb
+/* Pasa el carro a preparación o a reparación: sale del catálogo hasta que se ponga a la venta otra vez. Conserva el precio que pedía. */
+create or replace function app.sacar_de_venta(p_sesion text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = app, public, pg_temp as $$
-declare u usuarios := exigir(p_sesion, 'dueno'); v v_autos := tomar(p ->> 'id');
+declare u usuarios := exigir(p_sesion, 'dueno'); v v_autos := tomar(p ->> 'id'); f text := p ->> 'fase';
 begin
-  if v.fase <> 'disponible' then perform fallar('PA409', 'Este vehículo no está a la venta.'); end if;
-  update vehiculos set fecha_disponible = null, precio_pedido = null where id = v.id;
-  perform anotar(v.id, u.id, 'Lo regresó a preparación');
+  if f is null or f not in ('preparacion', 'reparacion') then perform fallar('PA422', 'Elige si pasa a preparación o a reparación.'); end if;
+  if v.fase = 'vendido' then perform fallar('PA409', 'Este vehículo ya se vendió.'); end if;
+  if v.fase = f then return '{"ok": true}'; end if;
+  update vehiculos set fecha_disponible = null, en_reparacion = (f = 'reparacion') where id = v.id;
+  perform anotar(v.id, u.id, case f when 'reparacion' then 'Lo pasó a reparación' else 'Lo pasó a preparación' end
+                             || case when v.fase = 'disponible' then '. Pedía ' || quetzales(v.precio_pedido) else '' end);
   return '{"ok": true}';
 end $$;
 
@@ -502,7 +509,7 @@ begin
   select * into vend from app.usuarios where id = (p ->> 'vendedorId')::int;
   if vend.id is null then perform app.fallar('PA422', 'Elige quién lo vendió.'); end if;
   -- Si se vendió sin pasar por «A la venta», esa fecha y ese precio son los de la venta.
-  update app.vehiculos set fecha_disponible = coalesce(fecha_disponible, cuando), precio_pedido = coalesce(precio_pedido, (p ->> 'precio')::numeric) where id = v.id;
+  update app.vehiculos set fecha_disponible = coalesce(fecha_disponible, cuando), precio_pedido = coalesce(precio_pedido, (p ->> 'precio')::numeric), en_reparacion = false where id = v.id;
   insert into app.ventas (vehiculo_id, fecha, precio, vendedor_id, forma_pago, comprador_id)
   values (v.id, cuando, (p ->> 'precio')::numeric, vend.id, p ->> 'formaPago', comp) returning id into nueva;
   if comision > 0 then
@@ -718,10 +725,15 @@ $$;
 
 create or replace view app.v_clientes as
 select c, c.id, app.normal(concat_ws(' ', c.nombres, c.apellidos, c.documento, c.nit, c.telefono, c.correo)) as texto,
-       coalesce(a.n, 0) as vendio, coalesce(b.n, 0) as compro, greatest(c.creado, a.ultimo, b.ultimo) as ultimo
+       -- `auto` es el nombre de uno de ellos: sirve cuando hay uno solo.
+       coalesce(a.n, 0) as vendio, coalesce(a.monto, 0) as vendio_monto, a.auto as vendio_auto,
+       coalesce(b.n, 0) as compro, coalesce(b.monto, 0) as compro_monto, b.auto as compro_auto,
+       greatest(c.creado, a.ultimo, b.ultimo) as ultimo
   from app.clientes c
-  left join (select proveedor_id, count(*) n, max(fecha_compra) ultimo from app.vehiculos group by 1) a on a.proveedor_id = c.id
-  left join (select comprador_id, count(*) n, max(fecha) ultimo from app.ventas where not anulada group by 1) b on b.comprador_id = c.id;
+  left join (select proveedor_id, count(*) n, sum(precio_compra) monto, max(fecha_compra) ultimo, min(concat_ws(' ', marca, modelo, nullif(version, ''), anio)) auto
+               from app.vehiculos group by 1) a on a.proveedor_id = c.id
+  left join (select s.comprador_id, count(*) n, sum(s.precio) monto, max(s.fecha) ultimo, min(concat_ws(' ', v.marca, v.modelo, nullif(v.version, ''), v.anio)) auto
+               from app.ventas s join app.vehiculos v on v.id = s.vehiculo_id where not s.anulada group by 1) b on b.comprador_id = c.id;
 
 create or replace function app.terminos(q text) returns text[] language sql immutable as $$
   select array(select '%' || replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_') || '%'
@@ -730,15 +742,24 @@ $$;
 
 create or replace function app.clientes(p_sesion text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = app, public, pg_temp as $$
-declare u usuarios := exigir(p_sesion); f text := coalesce(p ->> 'tipo', 'todos'); tam int := 20; pag int := greatest(1, coalesce((p ->> 'pagina')::int, 1)); t text[] := terminos(p ->> 'q'); res jsonb;
+declare
+  u usuarios := exigir(p_sesion);
+  -- Lo que se pagó por un carro es costo: al vendedor no le llega, ni en el monto ni en el orden.
+  dueno boolean := u.rol = 'dueno';
+  f text := coalesce(p ->> 'tipo', 'todos');
+  tam int := 20;
+  pag int := greatest(1, coalesce((p ->> 'pagina')::int, 1));
+  t text[] := terminos(p ->> 'q');
+  res jsonb;
 begin
   with base as materialized (select * from v_clientes where texto like all (t)),
   cuenta as (select count(*) todos, count(*) filter (where compro > 0) comp, count(*) filter (where vendio > 0) vend from base),
   total as (select case f when 'compradores' then comp when 'vendedores' then vend else todos end n from cuenta),
   pagina as (select least(pag, greatest(1, ceil(n / tam::numeric)::int)) i, greatest(1, ceil(n / tam::numeric)::int) de from total),
-  filas as (select *, row_number() over (order by ultimo desc, id desc) k from base
+  filas as (select *, row_number() over (order by case when p ->> 'orden' = 'monto' then compro_monto + case when dueno then vendio_monto else 0 end end desc nulls last, ultimo desc, id desc) k from base
              where f = 'todos' or (f = 'compradores' and compro > 0) or (f = 'vendedores' and vendio > 0))
-  select jsonb_build_object('filas', coalesce((select jsonb_agg(como_json(c) || jsonb_build_object('vendio', vendio, 'compro', compro, 'ultimo', ms(ultimo)) order by k)
+  select jsonb_build_object('filas', coalesce((select jsonb_agg(como_json(c) || jsonb_build_object('vendio', vendio, 'vendioMonto', case when dueno then vendio_monto end, 'vendioAuto', vendio_auto,
+           'compro', compro, 'comproMonto', compro_monto, 'comproAuto', compro_auto, 'ultimo', ms(ultimo)) order by k)
            from filas, pagina where k > (i - 1) * tam and k <= i * tam), '[]'), 'total', n, 'pagina', i, 'paginas', de,
            'conteos', jsonb_build_object('todos', todos, 'compradores', comp, 'vendedores', vend)) into res from cuenta, total, pagina;
   return res;

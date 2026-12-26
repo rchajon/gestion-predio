@@ -20,7 +20,15 @@ export async function restaurar(base: Base, copia: Record<string, unknown>) {
   try {
     await base.ejecutar('delete from app.configuracion')
     for (const tabla of ['configuracion', ...TABLAS]) {
-      await base.consultar(`insert into app.${tabla} overriding system value select * from jsonb_populate_recordset(null::app.${tabla}, $1::jsonb)`, [JSON.stringify(copia[tabla])])
+      const filas = copia[tabla] as Record<string, unknown>[]
+      // Una copia de hace tiempo no trae las columnas que se agregaron después: esas quedan con su valor normal.
+      const deHoy = await base.consultar(`select column_name from information_schema.columns where table_schema = 'app' and table_name = $1`, [tabla])
+      const columnas = deHoy.map(([c]) => c!).filter((c) => filas[0] && c in filas[0])
+      if (filas.length)
+        await base.consultar(
+          `insert into app.${tabla} (${columnas.join(', ')}) overriding system value select ${columnas.join(', ')} from jsonb_populate_recordset(null::app.${tabla}, $1::jsonb)`,
+          [JSON.stringify(filas)],
+        )
       if (tabla !== 'configuracion' && tabla !== 'fotos')
         await base.consultar(`select setval(pg_get_serial_sequence('app.${tabla}', 'id'), greatest(1, (select max(id) from app.${tabla})))`)
     }

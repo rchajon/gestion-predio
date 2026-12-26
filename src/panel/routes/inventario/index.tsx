@@ -12,6 +12,7 @@ import { DialogoCompra } from '@/components/inventario/formularios'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Ver } from '@/components/ver'
 import {
   FASES_FILTRO,
   faseReporteDe,
@@ -206,7 +207,7 @@ function Buscador({ valor, onCambio }: { valor: string; onCambio: (q: string) =>
 function Dias({ fila }: { fila: Vehiculo }) {
   const atrasado = fila.fase !== 'vendido' && fila.dias > DIAS_ALERTA
   return (
-    <span className={cn(atrasado && 'font-medium text-bad-text')}>
+    <span className={cn('whitespace-nowrap', atrasado && 'font-medium text-bad-text')}>
       {fmtDias(fila.dias)}
       {atrasado && <span className="sr-only">, más de {DIAS_ALERTA} días sin venderse</span>}
     </span>
@@ -251,16 +252,17 @@ function TablaInventario({ filas, dueno, sinVender }: { filas: Vehiculo[]; dueno
           )}
           <TableHead className={cn('text-right', dueno ? 'max-sm:hidden' : 'pr-4')}>{sinVender ? 'Precio pedido' : 'Venta'}</TableHead>
           {dueno && (
-            <TableHead className="pr-4 text-right">
+            <TableHead className="text-right">
               Ganancia{sinVender && <span className="max-sm:sr-only"> esperada</span>}
             </TableHead>
           )}
+          <TableHead className="w-0 p-0" />
         </TableRow>
       </TableHeader>
       <TableBody>
         {filas.map((f) => (
-          <TableRow key={f.id} className="relative">
-            <TableCell className="min-w-44 pl-4 whitespace-normal">
+          <TableRow key={f.id} className="group relative hover:bg-accent/60">
+            <TableCell className="min-w-36 pl-4 whitespace-normal sm:min-w-44">
               <Link
                 to="/inventario/$id"
                 params={{ id: f.id }}
@@ -294,10 +296,13 @@ function TablaInventario({ filas, dueno, sinVender }: { filas: Vehiculo[]; dueno
               {precioDe(f, sinVender) !== null ? fmtQ(precioDe(f, sinVender)!) : guion}
             </TableCell>
             {dueno && (
-              <TableCell className="pr-4 text-right">
+              <TableCell className="text-right">
                 <Ganancia valor={gananciaDe(f, sinVender)} />
               </TableCell>
             )}
+            <TableCell className="pr-3 pl-1 text-right sm:px-4">
+              <Ver corto />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -394,6 +399,7 @@ function Tarjetas({ filas, dueno }: { filas: Vehiculo[]; dueno: boolean }) {
                   <Dias fila={f} />
                 </p>
               </div>
+              <Ver className="justify-between border-t px-4 py-3">{dueno ? 'Ver gastos, fotos e historial' : 'Ver fotos y ficha'}</Ver>
             </Link>
           </li>
         )

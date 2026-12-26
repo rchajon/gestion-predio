@@ -1,18 +1,19 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
-import { avisarSinSesion, ErrorApi } from '@/api/cliente'
+import { avisarSinSesion, ErrorApi, VENTANA } from '@/api/cliente'
 import { yoQuery } from '@/api/queries'
 import { ErrorCarga } from '@/components/estados'
 import { Entrar } from '@/components/entrar'
+import { escuchar } from '../enlace.ts'
 import { routeTree } from './routeTree.gen'
 import './index.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Hay más de una persona usando el sistema: lo que se ve no debe tener más de un minuto.
+      // Los cambios llegan solos (ver useCambios). Si la conexión falla, lo que se ve no debe tener más de un minuto.
       staleTime: 60_000,
       gcTime: 15 * 60_000,
       // Solo se reintenta si falló la conexión o el servidor, no si la petición fue rechazada.
@@ -38,9 +39,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+let escuchando = false
+/** Lo que está en pantalla se pone al día cuando alguien más cambia algo, o cuando uno mismo lo cambia desde otro aparato. */
+function useCambios(hayAlguien: boolean) {
+  useEffect(() => {
+    if (!hayAlguien || escuchando) return
+    escuchando = true
+    const pedirDeNuevo = () => void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'yo' })
+    escuchar({
+      ruta: () => '/api/avisos?panel',
+      alLlegar: (ventana) => ventana !== VENTANA && pedirDeNuevo(),
+      alFallar: pedirDeNuevo,
+      alVolver: pedirDeNuevo,
+    })
+  }, [hayAlguien])
+}
+
 /** Las pantallas solo existen cuando ya se sabe quién entró. */
 export function Aplicacion() {
   const { data: yo, isPending, isError, refetch } = useQuery(yoQuery())
+  useCambios(!!yo)
   if (isPending) return null
   if (isError)
     return (

@@ -35,7 +35,8 @@ export function activarPago(formulario: HTMLFormElement, c: Carro | null, predio
   const enlaces = [...todos<HTMLAnchorElement>('a.verde', formulario), ...otros]
   const alDia = () => enlaces.forEach((a) => ponerWhatsapp(a, predio, predio.whatsapp, mensajeDe(c)))
   alDia()
-  formulario.addEventListener('click', (e) => {
+  // `onclick` y no `addEventListener`: al volver a activarlo con otros datos, el anterior se reemplaza.
+  formulario.onclick = (e) => {
     const boton = (e.target as Element).closest<HTMLButtonElement>('[data-pagos] button')
     if (!boton || c?.soloEfectivo) return
     const p = boton.textContent as Pago
@@ -43,24 +44,22 @@ export function activarPago(formulario: HTMLFormElement, c: Carro | null, predio
     for (const b of todos('[data-pagos] button', formulario)) b.setAttribute('aria-pressed', String(pagos.includes(b.textContent as Pago)))
     poner(formulario.querySelector('.burbuja')!, burbuja(c))
     alDia()
-  })
-  formulario.addEventListener('submit', (e) => e.preventDefault())
+  }
+  formulario.onsubmit = (e) => e.preventDefault()
 }
 
-export function iniciarTratos(predio: Predio) {
+export function iniciarTratos() {
+  let predio: Predio
   const pagar = el<HTMLFormElement>('fpagar')
-  poner(pagar, formularioDePago(null, predio))
-  activarPago(pagar, null, predio)
-
   const vender = el<HTMLFormElement>('fvender')
   const [cual, pide, enviar] = [el<HTMLInputElement>('vcarro'), el<HTMLInputElement>('vpide'), el<HTMLAnchorElement>('venviar')]
-  const telefono = predio.whatsappCompra || predio.whatsapp
+  const telefono = () => predio.whatsappCompra || predio.whatsapp
   let como: ComoEsta = 'Camina'
   const mensaje = () => paraVender(cual.value, como, pide.value)
   function pintar() {
     for (const b of todos('button', el('como'))) b.setAttribute('aria-pressed', String(b.textContent === como))
     el('mvender').textContent = mensaje()
-    ponerWhatsapp(enviar, predio, telefono, mensaje())
+    ponerWhatsapp(enviar, predio, telefono(), mensaje())
   }
   poner(el('como'), html`${Object.keys(COMO_ESTA).map((c) => html`<button class="f" type="button">${c}</button>`)}`)
   el('como').addEventListener('click', (e) => {
@@ -74,6 +73,11 @@ export function iniciarTratos(predio: Predio) {
     e.preventDefault()
     enviar.click()
   })
-  enviar.hidden = !telefono && !predio.ejemplo
-  pintar()
+  return (nuevo: Predio) => {
+    predio = nuevo
+    poner(pagar, formularioDePago(null, predio))
+    activarPago(pagar, null, predio)
+    enviar.hidden = !telefono() && !predio.ejemplo
+    pintar()
+  }
 }

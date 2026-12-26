@@ -6,7 +6,7 @@ import { calma, limitar } from '../movimiento.ts'
 import type { Carro } from '../tipos.ts'
 import { chica } from './foto.ts'
 
-interface Carrusel {
+export interface Carrusel {
   ir: (i: number, deUnaVez?: boolean) => void
   actual: () => number
 }

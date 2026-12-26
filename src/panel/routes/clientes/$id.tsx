@@ -9,6 +9,7 @@ import { ErrorCarga, EsqueletoPagina } from '@/components/estados'
 import { Panel } from '@/components/panel'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Ver } from '@/components/ver'
 import { fmtEntero, fmtFecha, fmtQ } from '@/lib/format'
 import { fmtDpi, fmtNit, fmtTelefono, telefonoCompleto } from '@/lib/validar'
 import { cn } from '@/lib/utils'
@@ -104,12 +105,13 @@ function DetalleCliente() {
                       <TableHead className="pl-5">Fecha</TableHead>
                       <TableHead>Vehículo</TableHead>
                       <TableHead className="max-sm:hidden">Negocio</TableHead>
-                      <TableHead className="pr-5 text-right">Monto</TableHead>
+                      <TableHead className="text-right">Monto</TableHead>
+                      <TableHead className="w-0 p-0" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {c.negocios.map((n) => (
-                      <TableRow key={`${n.tipo}-${n.vehiculoId}`} className="relative">
+                      <TableRow key={`${n.tipo}-${n.vehiculoId}`} className="group relative hover:bg-accent/60">
                         <TableCell className="pl-5 whitespace-nowrap text-muted-foreground">{fmtFecha(n.fecha)}</TableCell>
                         <TableCell className="whitespace-normal">
                           <Link
@@ -122,7 +124,10 @@ function DetalleCliente() {
                           <span className="block text-xs text-muted-foreground sm:hidden">{etiquetaNegocio(n)}</span>
                         </TableCell>
                         <TableCell className="max-sm:hidden">{etiquetaNegocio(n)}</TableCell>
-                        <TableCell className="pr-5 text-right">{n.monto === null ? <span className="text-subtle-foreground">—</span> : fmtQ(n.monto)}</TableCell>
+                        <TableCell className="text-right">{n.monto === null ? <span className="text-subtle-foreground">—</span> : fmtQ(n.monto)}</TableCell>
+                        <TableCell className="pr-4 pl-1 text-right sm:pr-5 sm:pl-4">
+                          <Ver corto />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -137,12 +142,12 @@ function DetalleCliente() {
 }
 
 const etiquetaNegocio = (n: { tipo: 'vendio' | 'compro'; modalidad: 'propio' | 'consignacion' }) =>
-  n.tipo === 'compro' ? 'Lo compró' : n.modalidad === 'consignacion' ? 'Lo dejó en consignación' : 'Se lo vendió al predio'
+  n.tipo === 'compro' ? 'Te lo compró' : n.modalidad === 'consignacion' ? 'Lo dejó en consignación' : 'Te lo vendió'
 
 function resumenNegocios(vendio: number, compro: number) {
   const partes = []
-  if (vendio) partes.push(`Vendió ${fmtEntero(vendio)} ${vendio === 1 ? 'auto' : 'autos'} al predio`)
-  if (compro) partes.push(`${vendio ? 'compró' : 'Compró'} ${fmtEntero(compro)}`)
+  if (compro) partes.push(`Te compró ${fmtEntero(compro)} ${compro === 1 ? 'auto' : 'autos'}`)
+  if (vendio) partes.push(`${compro ? 'te vendió' : 'Te vendió'} ${fmtEntero(vendio)}${compro ? '' : vendio === 1 ? ' auto' : ' autos'}`)
   return partes.length ? partes.join(' y ') : 'Sin negocios todavía'
 }
 

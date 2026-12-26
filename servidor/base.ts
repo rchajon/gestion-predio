@@ -2,6 +2,12 @@ import { neon, neonConfig } from '@neondatabase/serverless'
 import type { Entorno } from './index.ts'
 import { traducirError } from './errores.ts'
 
+/** Un texto corto y siempre igual para el mismo contenido. No se puede devolver al original. */
+export async function huella(texto: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /**
  * El resultado de una consulta tal como lo manda Neon, sin leerlo: {"rows":[["…"]]}.
  * Es para la copia nocturna. Pesa varios megas, y solo leerla ya gastaría los 10 ms de procesador del plan gratis.

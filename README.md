@@ -13,23 +13,27 @@ Catálogo público y panel de administración para Vegas Company, un predio de v
 - Dice cómo está cada parte del carro, con sus detalles, antes de que alguien haga el viaje.
 - Arma el mensaje de WhatsApp con el carro, su código y cómo lo quiere pagar: efectivo, cuotas, su carro, su moto u oro.
 - Enseña la foto y el precio del carro cuando alguien manda su enlace.
+- Se pone al día solo: si un carro se vende mientras alguien lo está viendo, pierde el color sin recargar la página.
 
 **Panel**
 
-- Lleva cada carro desde que entra hasta que se vende, con todo lo que se le gastó y lo que dejó.
+- Lleva cada carro desde que entra hasta que se vende, con todo lo que se le gastó y lo que dejó. Si pasa por el taller sale del catálogo y conserva su precio.
+- Dice cuánto le ha comprado y vendido al predio cada cliente.
 - Distingue los carros propios de los que están en consignación: lo acordado con el dueño no cuenta como dinero del predio hasta que el carro se vende.
 - Corrige o anula ventas y gastos sin borrar nada: queda el motivo, quién lo hizo y cuándo.
 - Separa al dueño del vendedor. A un vendedor no se le envían costos ni ganancia.
 - Trae los carros y clientes que el predio ya tenía en Excel. Lee el .xlsx sin librerías y dice qué fila corregir.
 - Valida DPI, NIT y VIN con su dígito verificador o sus reglas, y acepta empresas y extranjeros.
+- Cierra la sesión al cerrar la página o el navegador.
 
 ## Cómo se conectan
 
-El catálogo no tiene datos propios. Cada cambio en el panel publica una copia nueva:
+El catálogo no tiene datos propios. Cada cambio en el panel publica una copia nueva, y las páginas que ya estaban abiertas la reciben en ese momento:
 
 | En el panel | En el catálogo |
 | --- | --- |
 | Poner a la venta | Aparece el carro |
+| Pasar a preparación o a reparación | Deja de verse. Al volver a la venta trae el precio que tenía |
 | Cambiar precio | Cambia el precio, también en la vista previa de WhatsApp |
 | Registrar venta | Pierde el color, dice «Vendido» y pasa al final. A los 10 días desaparece |
 | Anular venta | Vuelve a color |
@@ -54,7 +58,7 @@ El código está en `src/panel/noche/`. El modelo (4.6 MB) solo se descarga en e
 | --- | --- |
 | Catálogo | TypeScript y CSS, sin librerías |
 | Panel | React 19, TypeScript, TanStack Router y Query, Tailwind CSS, ECharts, ONNX Runtime |
-| Servidor | Cloudflare Workers |
+| Servidor | Cloudflare Workers, y un Durable Object con WebSockets para avisar los cambios |
 | Datos | PostgreSQL (Neon) con las reglas en PL/pgSQL; fotos y catálogo publicado en Cloudflare KV |
 | Pruebas | Vitest contra PostgreSQL (PGlite), sin simular la base, en cada push |
 
@@ -62,6 +66,8 @@ El código está en `src/panel/noche/`. El modelo (4.6 MB) solo se descarga en e
 flowchart LR
   P[Público] --> W[Worker]
   E[Dueño y vendedores] --> W
+  W -.->|avisa los cambios| P
+  W -.->|avisa los cambios| E
   W -->|catálogo publicado, fotos y vueltas| K[(Cloudflare KV)]
   W -->|solo funciones| D[(PostgreSQL)]
 ```
@@ -105,7 +111,7 @@ Los carros, sus fotos y sus precios son los que el predio publicó en su TikTok 
 
 ```
 base/          tablas, reglas (funciones.sql) y permisos
-servidor/      API, fotos y vista previa para WhatsApp
+servidor/      API, fotos, avisos en vivo y vista previa para WhatsApp
 src/catalogo/  catálogo público
 src/panel/     panel de administración
 src/letra/     la letra del catálogo y del panel
@@ -121,6 +127,10 @@ pruebas/       reglas del negocio, validaciones, catálogo e importación
 **Un carro se vende una sola vez.** Lo garantiza un índice único parcial sobre las ventas vigentes, no una consulta previa: dos personas pueden presionar «Registrar venta» en el mismo segundo.
 
 **El público nunca llega a la base.** Cada cambio publica una copia del catálogo en KV, y el servidor la pone adentro de la página. La base se puede dormir y el catálogo sigue abierto.
+
+**Las páginas abiertas se enteran solas.** Cada una deja una conexión con un Durable Object, que Cloudflare duerme entre un aviso y otro sin cortarla. Preguntar cada pocos segundos gastaría el plan gratis justo el día que llega más gente. Si la red no deja conectarse así, la página pregunta de la forma normal.
+
+**Cerrar la página cierra la sesión.** Borrar la cookie al cerrar no alcanza: con «Continuar donde lo dejaste» el navegador la revive junto con las pestañas. El panel distingue recargar de volver a abrir porque, al recargar, la página anterior se va cuando la nueva ya empezó a cargar.
 
 **La clave se verifica en PostgreSQL.** El plan gratis de Workers permite 10 ms de procesador por petición y calcular una huella segura toma más que eso, así que lo hace la base con `pgcrypto`.
 

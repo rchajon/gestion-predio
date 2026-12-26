@@ -5,10 +5,12 @@
 
 import type { FaseReporte, Filtros, FiltrosClientes, FiltrosInventario } from '@/lib/filtros'
 import type { Hoja } from '@/lib/hojas'
+import { hayQueEntrar, marcarAbierta } from '@/lib/sesion'
 import type { DatosCliente } from '@/lib/validar'
 import { ErrorApi, llamar } from './cliente'
 import {
   DIAS_ALERTA,
+  etiquetaFase,
   etiquetaGasto,
   type Cambio,
   type Carroceria,
@@ -36,13 +38,22 @@ export interface Sesion extends Usuario {
 /** Quién está en el panel, o null si hay que entrar. */
 export async function getYo(): Promise<Sesion | null> {
   try {
-    return await llamar<Sesion>('yo')
+    if (await hayQueEntrar()) {
+      await llamar('salir')
+      return null
+    }
+    const yo = await llamar<Sesion>('yo')
+    marcarAbierta()
+    return yo
   } catch (e) {
     if (e instanceof ErrorApi && e.estado === 401) return null
     throw e
   }
 }
-export const entrar = (correo: string, clave: string) => llamar<Usuario>('entrar', { correo, clave })
+export async function entrar(correo: string, clave: string) {
+  await llamar<Usuario>('entrar', { correo, clave })
+  marcarAbierta()
+}
 export const salir = () => llamar('salir')
 export const cambiarClave = (actual: string, nueva: string) => llamar('cambiar_clave', { actual, nueva })
 
@@ -106,6 +117,7 @@ export interface ResumenData {
     invertido: number
     unidades: number
     enPreparacion: number
+    enReparacion: number
     aLaVenta: number
     atrasados: { unidades: number; invertido: number }
     listaAtrasados: FilaSinVender[]
@@ -182,7 +194,8 @@ export interface VentaInput {
 export const registrarCompra = async (i: CompraInput) => (await llamar<{ id: string }>('registrar_compra', i)).id
 export const actualizarFicha = (id: string, i: FichaInput) => llamar('actualizar_ficha', { id, ...i })
 export const ponerALaVenta = (id: string, i: { fecha: number; precioPedido: number }) => llamar('a_la_venta', { id, ...i })
-export const regresarAPreparacion = (id: string) => llamar('a_preparacion', { id })
+/** Sale del catálogo, pero conserva el precio que pedía. */
+export const sacarDeVenta = (id: string, fase: 'preparacion' | 'reparacion') => llamar('sacar_de_venta', { id, fase })
 export const registrarVenta = (id: string, i: VentaInput) => llamar('registrar_venta', { id, ...i })
 export const corregirVenta = (id: string, i: VentaInput & { motivo: string }) => llamar('corregir_venta', { id, ...i })
 export const anularVenta = (id: string, motivo: string) => llamar('anular_venta', { id, motivo })
@@ -269,8 +282,8 @@ function sumar(filas: FilaCruda[]): SumaInventario {
 
 export async function getReporteInventario(fase: FaseReporte): Promise<ReporteInventarioData> {
   const { fecha, filas } = await llamar<{ fecha: number; filas: FilaCruda[] }>('reporte_inventario', { fase })
-  const fases: Fase[] = fase === 'predio' ? ['preparacion', 'disponible'] : [fase]
-  const etiqueta = (f: Fase) => (f === 'preparacion' ? 'En preparación' : 'A la venta')
+  // El taller solo sale en el reporte de todo el predio cuando tiene algún carro.
+  const fases: Fase[] = fase === 'predio' ? (['preparacion', 'reparacion', 'disponible'] as const).filter((f) => f !== 'reparacion' || filas.some((x) => x.fase === f)) : [fase]
   const contar = (cumple: (f: FilaCruda) => boolean) => filas.filter(cumple).length
 
   return {
@@ -278,7 +291,7 @@ export async function getReporteInventario(fase: FaseReporte): Promise<ReporteIn
     fase,
     propios: sumar(filas.filter((f) => f.modalidad === 'propio')),
     consignacion: sumar(filas.filter((f) => f.modalidad === 'consignacion')),
-    porFase: fases.map((f) => ({ etiqueta: etiqueta(f), unidades: contar((x) => x.fase === f) })),
+    porFase: fases.map((f) => ({ etiqueta: etiquetaFase(f), unidades: contar((x) => x.fase === f) })),
     porDias: [
       { etiqueta: '0 a 30 días', unidades: contar((f) => f.dias <= 30), alerta: false },
       { etiqueta: `31 a ${DIAS_ALERTA} días`, unidades: contar((f) => f.dias > 30 && f.dias <= DIAS_ALERTA), alerta: false },
@@ -288,7 +301,7 @@ export async function getReporteInventario(fase: FaseReporte): Promise<ReporteIn
       const grupo = filas.filter((x) => x.fase === f)
       return {
         fase: f,
-        etiqueta: etiqueta(f),
+        etiqueta: etiquetaFase(f),
         total: sumar(grupo),
         filas: grupo.map((x) => ({
           id: x.id,
@@ -352,10 +365,15 @@ export const getReporteMes = async (mes: string) => conEtiqueta(await llamar<Rep
 export type ClienteInput = DatosCliente
 
 export interface FilaCliente extends Cliente {
-  /** Autos que le vendió (o dejó en consignación) al predio */
+  /** Cuántos autos le vendió (o dejó en consignación) al predio, cuánto suman y cómo se llama uno de ellos */
   vendio: number
-  /** Autos que le compró al predio */
+  /** null si quien mira es un vendedor: es un costo */
+  vendioMonto: number | null
+  vendioAuto: string | null
+  /** Lo mismo, de los que le compró al predio */
   compro: number
+  comproMonto: number
+  comproAuto: string | null
   /** Fecha del último negocio con el predio */
   ultimo: number
 }

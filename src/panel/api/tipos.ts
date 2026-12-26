@@ -36,11 +36,12 @@ export const TIPOS_GASTO: { valor: TipoGasto; etiqueta: string }[] = [
 
 export const etiquetaGasto = (t: TipoGasto) => TIPOS_GASTO.find((x) => x.valor === t)?.etiqueta ?? 'Otro'
 
-/** Fases de un vehículo: se compra, se prepara, se pone a la venta y se vende. */
-export type Fase = 'preparacion' | 'disponible' | 'vendido'
+/** Fases de un vehículo: se compra, se prepara, se pone a la venta y se vende. En cualquier momento puede pasar por el taller. */
+export type Fase = 'preparacion' | 'reparacion' | 'disponible' | 'vendido'
 
 export const FASES: { valor: Fase; etiqueta: string; plural: string }[] = [
   { valor: 'preparacion', etiqueta: 'En preparación', plural: 'En preparación' },
+  { valor: 'reparacion', etiqueta: 'En reparación', plural: 'En reparación' },
   { valor: 'disponible', etiqueta: 'A la venta', plural: 'A la venta' },
   { valor: 'vendido', etiqueta: 'Vendido', plural: 'Vendidos' },
 ]
@@ -222,7 +223,7 @@ export interface Vehiculo {
   fechaCompra: number
   /** Fecha en que terminó la preparación y se puso a la venta */
   fechaDisponible: number | null
-  /** Precio que se pide al ponerlo a la venta */
+  /** Precio que se pide. Si salió de la venta, el último que pedía */
   precioPedido: number | null
   venta: Venta | null
   /** Id de la foto de portada */
