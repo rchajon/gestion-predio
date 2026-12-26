@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Vegas Company</title>
     <meta name="description" content="El precio, las fotos y lo que trae cada carro." />
+    <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#070c16" />
     <!-- WhatsApp lee estas etiquetas. El servidor las cambia por las del carro que se comparte (servidor/catalogo.ts). -->
     <meta property="og:title" content="Vegas Company" />
@@ -24,7 +25,7 @@
           <div id="hallados" aria-live="polite" hidden></div>
         </form>
         <nav id="nav" aria-label="Secciones">
-          <a href="#carros">Carros</a><a href="#pagar">Cómo se paga</a><a href="#vender">Vende tu carro</a><a class="sobra" href="#preguntas">Preguntas</a><a href="#contacto">Contacto</a>
+          <a href="#carros">Carros</a><a href="#pagar">Cómo se paga</a><a href="#vender">Vende tu carro</a><a class="sobra" href="#preguntas">Preguntas</a><a href="#contacto">Contacto</a><a class="acceso" href="/panel">Acceso del predio</a>
         </nav>
         <a class="b verde" data-wa><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg>WhatsApp</a>
         <button id="lupa" type="button" aria-label="Buscar un carro" aria-expanded="false" aria-controls="busca"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg></button>
@@ -85,7 +86,6 @@
         <form id="filtro" aria-label="Filtros">
           <div class="arriba">
             <div class="grupo" id="estados" role="group" aria-label="Estado del carro"></div>
-            <button class="f" id="mas" type="button" aria-expanded="false" aria-controls="campos">Filtros</button>
             <div class="campo linea1"><label for="orden">Ordenar</label><select id="orden"></select></div>
           </div>
           <div class="campos" id="campos">
@@ -189,7 +189,6 @@
         </div>
       </div>
       <p id="derechos"></p>
-      <p id="muestra" hidden>Muestra. Los carros y sus precios son los que el predio publicó en TikTok hasta el 25 de diciembre de 2026, y los mensajes de WhatsApp no le llegan al predio.</p>
     </footer>
 
     <dialog id="ficha" aria-labelledby="fnombre"></dialog>

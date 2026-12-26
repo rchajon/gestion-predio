@@ -69,7 +69,6 @@ function DatosPredio({ d }: { d: AjustesData }) {
         whatsappCompra: texto(fd, 'whatsappCompra'),
         whatsappPrueba: texto(fd, 'whatsappPrueba'),
         tiktok: texto(fd, 'tiktok'),
-        seguidores: texto(fd, 'seguidores'),
         facebook: texto(fd, 'facebook'),
         instagram: texto(fd, 'instagram'),
         youtube: texto(fd, 'youtube'),
@@ -103,7 +102,7 @@ function DatosPredio({ d }: { d: AjustesData }) {
         </div>
         <Seccion titulo="WhatsApp">
           {d.ejemplo &&
-            telefono('whatsappPrueba', 'Número de prueba', d.whatsappPrueba, 'Mientras los datos sean de muestra, todos los botones del catálogo escriben a este número y no al predio. Vacío: WhatsApp pregunta a quién.')}
+            telefono('whatsappPrueba', 'Número de prueba', d.whatsappPrueba, 'A este número escriben hoy los botones del catálogo. Vacío: WhatsApp pregunta a quién.')}
           {telefono('whatsapp', 'Para comprar', d.whatsapp, 'Ahí llegan las preguntas del catálogo. Vacío: los botones no aparecen.')}
           <div className="grid gap-4 sm:grid-cols-2">
             {telefono('whatsappOtro', 'Otro para comprar', d.whatsappOtro)}
@@ -113,7 +112,6 @@ function DatosPredio({ d }: { d: AjustesData }) {
         <Seccion titulo="Redes" ayuda="Cada una sale al final de la página. Pega el enlace de la cuenta; las que dejes vacías no se enseñan.">
           <div className="grid gap-4 sm:grid-cols-2">
             {campo('tiktok', 'TikTok', d.tiktok, undefined, { maxLength: 80 })}
-            {campo('seguidores', 'Seguidores en TikTok', d.seguidores, 'Como lo dice TikTok: 109.5K.', { maxLength: 10 })}
             {campo('facebook', 'Facebook', d.facebook, undefined, { maxLength: 200 })}
             {campo('instagram', 'Instagram', d.instagram, undefined, { maxLength: 200 })}
             {campo('youtube', 'YouTube', d.youtube, undefined, { maxLength: 200 })}

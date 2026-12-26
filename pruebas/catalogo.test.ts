@@ -84,6 +84,13 @@ describe('la lista', () => {
   const muestra = CARROS.map((c, i): Carro => ({ ...c, id: `v-${i}`, tipo: c.carroceria, caja: c.transmision, km: null, uso: '', desde: '2026-12-25', vuelta: null, fotos: [] }))
   const quedan = (f: Partial<Filtros>) => muestra.filter((c) => pasa(c, { ...SIN_FILTROS, ...f })).map((c) => c.modelo)
 
+  it('al filtrar por precio cuenta los mismos carros que «¿Con cuánto cuentas?», sin los vendidos', () => {
+    expect(quedan({ marca: 'Mazda' })).toEqual(['3', 'Protegé'])
+    const alcanza = quedan({ precioHasta: 39_000 })
+    expect(alcanza).not.toContain('Protegé')
+    expect(alcanzaPara(muestra, 39_000)).toBe(`te alcanza para ${alcanza.length} de los 11 carros`)
+  })
+
   it('encuentra un carro como la gente lo escribe', () => {
     const busca = (texto: string) => muestra.filter((c) => coincide(c, texto)).map((c) => c.modelo)
     expect(busca('crv')).toEqual(['CR-V'])

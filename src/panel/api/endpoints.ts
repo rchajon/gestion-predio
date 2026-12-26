@@ -31,8 +31,6 @@ import {
 
 export interface Sesion extends Usuario {
   predio: string
-  /** El sistema tiene datos de ejemplo */
-  ejemplo: boolean
 }
 
 /** Quién está en el panel, o null si hay que entrar. */
@@ -407,7 +405,6 @@ export interface AjustesInput {
   /** Nombre de la cuenta, sin @ */
   tiktok: string
   /** Como lo dice TikTok: 109.5K */
-  seguidores: string
   /** Las otras redes: el enlace de la cuenta o su nombre. Se guarda la dirección completa */
   facebook: string
   instagram: string

@@ -49,6 +49,7 @@ writeFileSync(
   readFileSync(pagina, 'utf8')
     .replace('<html lang="es">', '<html lang="es" data-suelta>')
     .replaceAll('href="/"', 'href="#inicio"')
+    .replace('<a class="acceso" href="/panel">Acceso del predio</a>', '')
     .replace('</head>', () => `  <script type="application/json" id="publicado">${JSON.stringify(publicado).replace(/</g, '\\u003c')}</script>\n  </head>`),
 )
 console.log('Lista en la carpeta suelta/. Ábrela con un servidor de archivos, por ejemplo: npx vite preview --outDir suelta')

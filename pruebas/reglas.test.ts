@@ -186,7 +186,7 @@ describe('el catálogo público', () => {
   it('lleva los datos y las redes del predio, y el número de prueba solo con datos de muestra', async () => {
     const datos = {
       nombre: 'Predio', direccion: 'Zona 1', mapa: 'https://maps.app.goo.gl/abc', horario: 'Lunes a sábado', correo: 'ventas@predio.com', whatsapp: '50255120000', whatsappOtro: '', whatsappCompra: '',
-      tiktok: 'predio', seguidores: '1K', facebook: 'https://www.facebook.com/predio', instagram: 'https://www.instagram.com/predio', youtube: 'https://www.youtube.com/@predio',
+      tiktok: 'predio', facebook: 'https://www.facebook.com/predio', instagram: 'https://www.instagram.com/predio', youtube: 'https://www.youtube.com/@predio',
     }
     const predio = async () => (await p.comoApi('select app.catalogo_publico()::text')).predio
     await p.pedir(D, 'guardar_ajustes', { ...datos, whatsappPrueba: '50255129999' })

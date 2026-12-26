@@ -81,10 +81,9 @@ language sql security definer set search_path = app, public, pg_temp as
 
 create or replace function app.yo(p_sesion text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = app, public, pg_temp as $$
-declare u usuarios := exigir(p_sesion); c configuracion;
+declare u usuarios := exigir(p_sesion);
 begin
-  select * into c from configuracion;
-  return como_json(u) || jsonb_build_object('predio', c.nombre, 'ejemplo', c.ejemplo);
+  return como_json(u) || (select jsonb_build_object('predio', nombre) from configuracion);
 end $$;
 
 create or replace function app.cambiar_clave(p_sesion text, p jsonb) returns jsonb
@@ -847,7 +846,7 @@ end $$;
 create or replace function app.datos_predio(c app.configuracion) returns jsonb language sql immutable as $$
   select jsonb_build_object('nombre', c.nombre, 'direccion', c.direccion, 'mapa', c.mapa, 'horario', c.horario, 'correo', c.correo,
     'whatsapp', c.whatsapp, 'whatsappOtro', c.whatsapp_otro, 'whatsappCompra', c.whatsapp_compra,
-    'tiktok', c.tiktok, 'seguidores', c.seguidores, 'facebook', c.facebook, 'instagram', c.instagram, 'youtube', c.youtube,
+    'tiktok', c.tiktok, 'facebook', c.facebook, 'instagram', c.instagram, 'youtube', c.youtube,
     'ejemplo', c.ejemplo, 'whatsappPrueba', case when c.ejemplo then c.whatsapp_prueba else '' end)
 $$;
 
@@ -866,8 +865,7 @@ begin
   update configuracion set nombre = trim(p ->> 'nombre'), direccion = trim(coalesce(p ->> 'direccion', '')), mapa = coalesce(p ->> 'mapa', ''),
          horario = trim(coalesce(p ->> 'horario', '')), correo = coalesce(p ->> 'correo', ''),
          whatsapp = coalesce(p ->> 'whatsapp', ''), whatsapp_otro = coalesce(p ->> 'whatsappOtro', ''), whatsapp_compra = coalesce(p ->> 'whatsappCompra', ''),
-         tiktok = coalesce(p ->> 'tiktok', ''), seguidores = trim(coalesce(p ->> 'seguidores', '')),
-         facebook = coalesce(p ->> 'facebook', ''), instagram = coalesce(p ->> 'instagram', ''), youtube = coalesce(p ->> 'youtube', ''),
+         tiktok = coalesce(p ->> 'tiktok', ''), facebook = coalesce(p ->> 'facebook', ''), instagram = coalesce(p ->> 'instagram', ''), youtube = coalesce(p ->> 'youtube', ''),
          ver_placa = coalesce((p ->> 'verPlaca')::boolean, false),
          -- Solo se cambia con datos de muestra: es cuando el formulario lo pide.
          whatsapp_prueba = case when ejemplo then coalesce(p ->> 'whatsappPrueba', '') else whatsapp_prueba end;

@@ -85,13 +85,9 @@ function Layout() {
           </div>
         </div>
       </header>
-      {yo.visita ? (
+      {yo.visita && (
         <p className="border-b bg-muted px-4 py-2 text-center text-xs text-muted-foreground print:hidden">
           Estás de visita. Recorre todo con confianza: los cambios no se guardan.
-        </p>
-      ) : yo.ejemplo && (
-        <p className="border-b bg-muted px-4 py-2 text-center text-xs text-muted-foreground print:hidden">
-          Muestra: los carros a la venta y sus precios son los de TikTok. Los costos, las ventas y los clientes son inventados.
         </p>
       )}
 

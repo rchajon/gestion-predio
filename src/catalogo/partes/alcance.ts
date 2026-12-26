@@ -35,10 +35,7 @@ export function iniciarAlcance(carros: Carro[], verHasta: (precio: number) => vo
 
   let en = 0
   function llegar(i: number) {
-    // Dos con el mismo precio se encienden juntos: el control sigue de largo hacia donde iba.
-    const paso = i < en ? -1 : 1
-    while (i >= 0 && i < ultimo && fila[i + 1].precio === fila[i].precio) i += paso
-    if (i >= 0) en = i
+    en = i
     const { precio } = fila[en]
     const frase = alcanzaPara(carros, precio)
     tengo.value = String(en)
@@ -47,7 +44,8 @@ export function iniciarAlcance(carros: Carro[], verHasta: (precio: number) => vo
     el('monto').textContent = quetzales(precio)
     el('cuales').textContent = frase
     lugares.forEach((a, k) => {
-      a.classList.toggle('prende', k <= en)
+      // Dos del mismo precio se encienden juntos, pero el control se detiene en cada uno.
+      a.classList.toggle('prende', fila[k].precio <= precio)
       a.classList.toggle('esta', k === en)
     })
   }

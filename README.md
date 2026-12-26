@@ -2,6 +2,8 @@
 
 Catálogo público y panel de administración para Vegas Company, un predio de vehículos usados en San Miguel Petapa, Guatemala. El catálogo se comparte por WhatsApp y TikTok; en el panel el dueño lleva inventario, gastos, ventas, clientes y ganancia por carro.
 
+**En línea:** https://vegas-company.vegascompany.workers.dev
+
 ## Qué hace
 
 **Catálogo**

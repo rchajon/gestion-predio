@@ -42,7 +42,9 @@ export function coincide(c: Carro, texto: string): boolean {
     .every((p) => dice.includes(/^[a-z]{5,}[oa]$/.test(p) ? p.slice(0, -1) : p))
 }
 
+/** Un vendido ya no enseña su precio: al filtrar por precio no aparece. Así la cuenta es la misma que la de «¿Con cuánto cuentas?». */
 export const pasa = (c: Carro, f: Filtros): boolean =>
+  !(c.vendido && (f.precioDesde || f.precioHasta)) &&
   ESTADOS.find((e) => e.valor === f.estado)!.cumple(c) &&
   (!f.marca || c.marca === f.marca) &&
   (!f.tipo || c.tipo === f.tipo) &&

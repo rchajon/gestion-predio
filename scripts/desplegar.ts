@@ -31,7 +31,6 @@ function terminar(mensaje: string): never {
 console.log('\n1 de 3. Base de datos')
 const base = await prepararBase()
 await crearAcceso(base)
-let muestra: { clave: string } | null = null
 const [[usuarios]] = await base.consultar('select count(*) from app.usuarios')
 if (usuarios === '0') {
   const respuesta = await preguntar('¿Cargar los carros de muestra, para enseñar el sistema? Para empezar a trabajar de verdad, responde n. (s/n): ')
@@ -39,16 +38,22 @@ if (usuarios === '0') {
     const visitas = await preguntarVisitas()
     const claves = clavesNuevas()
     await cargarEjemplo(base, claves, visitas)
-    muestra = { clave: claves.dueno }
-    appendFileSync(path.join(RAIZ, '.env'), `# Tu cuenta en la demostración, con permiso de guardar: ${DUENO.correo} / ${claves.dueno}\n`)
+    process.env.CLAVE_MUESTRA = claves.dueno
+    appendFileSync(path.join(RAIZ, '.env'), `# Tu cuenta en la demostración, con permiso de guardar: ${DUENO.correo}\nCLAVE_MUESTRA=${claves.dueno}\n`)
     console.log(`Datos cargados. Tu cuenta con permiso de guardar: ${DUENO.correo}, clave ${claves.dueno} (también quedó en .env).`)
   } else console.log('La base queda vacía. Al terminar corre `npm run dueno` para crear la primera cuenta.')
 }
+// Si un intento anterior cargó la muestra pero no llegó a publicar, las fotos todavía faltan.
+const [[sinFotos]] = await base.consultar('select ejemplo and not exists (select 1 from app.fotos) from app.configuracion')
 await base.cerrar()
 
 console.log('\n2 de 3. Cuenta de Cloudflare')
 mkdirSync(TEMPORAL, { recursive: true })
-if (!wrangler(['whoami', '--json'], true) && !wrangler(['login'])) terminar('No se pudo conectar tu cuenta de Cloudflare. Vuelve a correr `npm run desplegar`.')
+while (!wrangler(['whoami', '--json'], true)) {
+  console.log('Si no tienes cuenta, créala en https://dash.cloudflare.com/sign-up y confirma el correo.')
+  await preguntar('Presiona Enter cuando estés listo. Se abre el navegador y tienes 2 minutos para autorizar. ')
+  if (!wrangler(['login'])) console.log('\nNo se completó. Inténtalo otra vez, o presiona Ctrl + C para salir.')
+}
 console.log('Conectada.')
 
 console.log('\n3 de 3. Publicación')
@@ -79,14 +84,16 @@ if (!sitio) {
   console.log('\nPublicado. La dirección está arriba, en la línea que termina en workers.dev.')
   process.exit(0)
 }
-// Una dirección nueva tarda un poco en responder.
+// La primera vez, Cloudflare tarda unos minutos en activar la dirección. Sin ella no se pueden subir las fotos.
 let responde = false
-for (let i = 0; i < 20 && !responde; i++) {
+for (let i = 0; i < 100; i++) {
   responde = await fetch(`${sitio}/api/catalogo`).then((r) => r.ok, () => false)
-  if (!responde) await new Promise((r) => setTimeout(r, 3000))
+  if (responde) break
+  if (i === 0) console.log(`\nEsperando a que ${sitio} empiece a responder. Puede tardar unos minutos; no cierres esta ventana…`)
+  await new Promise((r) => setTimeout(r, 3000))
 }
-if (responde && muestra) {
+if (responde && sinFotos === 't' && process.env.CLAVE_MUESTRA) {
   console.log('\nSubiendo las fotos de muestra…')
-  await subirFotos(sitio, DUENO.correo, muestra.clave).catch((e: Error) => console.error(`${e.message}\nEl resto quedó bien. Para intentarlo otra vez: npm run fotos ${sitio}`))
+  await subirFotos(sitio, DUENO.correo, process.env.CLAVE_MUESTRA, (van, de) => console.log(`  ${van} de ${de} carros`)).catch((e: Error) => console.error(`${e.message}\nEl resto quedó bien. Para intentarlo otra vez: npm run fotos ${sitio}`))
 }
-console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y ábrela; si sigue igual, revisa \`npx wrangler tail\`.`)
+console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y vuelve a correr \`npm run desplegar\`${sinFotos === 't' ? ': así suben las fotos que faltan' : ''}.`)

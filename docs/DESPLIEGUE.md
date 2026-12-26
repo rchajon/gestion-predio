@@ -21,7 +21,7 @@ El programa hace esto, en orden:
 
 1. Pide la dirección de Neon y crea las tablas. Pégala solo ahí: trae la clave de la base.
 2. Pregunta si cargas los carros de muestra y si cualquiera puede entrar al panel a mirar. Los costos de la muestra son inventados, pero van junto a carros de verdad: si la vas a enseñar en público, lo prudente es responder que no a lo segundo.
-3. Abre el navegador para que autorices a Cloudflare.
+3. Abre el navegador para que autorices a Cloudflare. Tienes 2 minutos; si no alcanzan, vuelve a intentarlo.
 4. Publica, sube las fotos de muestra y enseña la dirección del sitio y tu clave.
 
 La primera vez, Cloudflare pregunta en inglés por el nombre de tu cuenta en internet:
@@ -40,7 +40,7 @@ El archivo `.env` sí tiene claves. No se sube (`.gitignore` ya lo excluye) ni s
 
 ## De la muestra al trabajo de verdad
 
-Con la muestra cargada, los botones de WhatsApp no le escriben al predio y el panel avisa que los costos y clientes son inventados. En Ajustes hay un «Número de prueba» para recibir esos mensajes; quien abra la página lo puede ver. Para empezar de verdad:
+Con la muestra cargada, los botones de WhatsApp no le escriben al predio y el pie del catálogo dice «Sitio de muestra». En Ajustes hay un «Número de prueba» para recibir esos mensajes; quien abra la página lo puede ver. Para empezar de verdad:
 
 1. Usa una base vacía: un proyecto nuevo en Neon, y su dirección en `.env`.
 2. Corre `npm run desplegar` y responde `n` cuando pregunte por la muestra.

@@ -4,7 +4,7 @@ import { coincide } from '../lib/filtros.ts'
 import { el, html, poner, todos } from '../lib/html.ts'
 import { icono } from '../lib/iconos.ts'
 import { fmtTelefono } from '../lib/mensajes.ts'
-import { rutaDe } from '../lib/rutas.ts'
+import { rutaDe, suelta } from '../lib/rutas.ts'
 import type { Carro, Predio } from '../tipos.ts'
 import { chica } from './foto.ts'
 
@@ -18,7 +18,10 @@ export function iniciarFranja(predio: Predio) {
     html`${predio.whatsapp && html`<a href="tel:+${predio.whatsapp}">${icono('telefono')}${fmtTelefono(predio.whatsapp)}</a>`}
     ${predio.horario && html`<span class="hora">${icono('reloj')}${predio.horario}</span>`}
     ${predio.direccion && html`<a href="${enElMapa(predio)}" target="_blank" rel="noopener">${icono('lugar')}${predio.direccion}</a>`}
-    ${predio.tiktok && html`<a class="sigue" href="${enTikTok(predio)}" target="_blank" rel="noopener">${icono('video')}${predio.seguidores ? `${predio.seguidores} nos siguen en TikTok` : 'Síguenos en TikTok'}</a>`}`,
+    <span class="derecha">
+      ${predio.tiktok && html`<a href="${enTikTok(predio)}" target="_blank" rel="noopener">${icono('video')}Síguenos en TikTok</a>`}
+      ${!suelta && html`<a href="/panel">${icono('candado')}Acceso del predio</a>`}
+    </span>`,
   )
 }
 

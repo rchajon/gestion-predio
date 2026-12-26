@@ -13,12 +13,11 @@ const pagosDe = (c: Carro | null): Pago[] => (c?.soloEfectivo ? ['Efectivo'] : p
 
 const mensajeDe = (c: Carro | null) => paraComprar(c, pagosDe(c), c ? enlaceDe(c.id) : '')
 
-/** El enlace va aparte y más tenue: es largo, pero se envía. */
+/** Lo que va a decir el mensaje. Al enviarlo lleva también el enlace del carro, para que WhatsApp enseñe su foto; aquí solo estorbaría. */
 function burbuja(c: Carro | null): Marcado {
-  const enlace = c ? enlaceDe(c.id) : ''
   const codigo = c ? c.id.toUpperCase() : ''
   const [antes, despues] = codigo ? paraComprar(c, pagosDe(c), '').split(codigo) : [paraComprar(c, pagosDe(c), ''), '']
-  return html`${antes}<span class="junto">${codigo}</span>${despues}${enlace && html`<small>${enlace}</small>`}`
+  return html`${antes}<span class="junto">${codigo}</span>${despues}`
 }
 
 export function formularioDePago(c: Carro | null, predio: Predio): Marcado {

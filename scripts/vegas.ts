@@ -16,7 +16,6 @@ export const PREDIO = {
   whatsappOtro: '50230800119',
   whatsappCompra: '50230800380',
   tiktok: 'autoventaslasvegasguate',
-  seguidores: '109.5K',
   facebook: '',
   instagram: '',
   youtube: '',

@@ -66,7 +66,6 @@ export interface Predio {
   /** A dónde escribe quien le quiere vender su carro */
   whatsappCompra: string
   tiktok: string
-  seguidores: string
   /** Las otras redes, con su dirección completa, o vacías */
   facebook: string
   instagram: string

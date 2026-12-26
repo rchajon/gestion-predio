@@ -49,7 +49,8 @@ export function iniciarLista(carros: Carro[]): Lista {
   )
 
   const tarjetas = new Map(todos('.carro', patio).map((t) => [t.dataset.id!, t]))
-  const paradas = escala(carros.map((c) => c.precio))
+  const aLaVenta = carros.filter((c) => !c.vendido)
+  const paradas = escala((aLaVenta.length ? aLaVenta : carros).map((c) => c.precio))
   const ultima = paradas.length - 1
   const elegido: Filtros = { ...SIN_FILTROS }
   let orden: Orden = 'recientes'
@@ -110,8 +111,6 @@ export function iniciarLista(carros: Carro[]): Lista {
     const n = cuantosFiltros(elegido)
     el('cuantos').textContent = n ? `${quedan.length} de ${carrosDicho(carros.length)}, con ${n} ${n === 1 ? 'filtro' : 'filtros'}` : carrosDicho(carros.length)
     el('limpia').hidden = !n
-    const dePanel = n - Number(elegido.estado !== 'todos')
-    el('mas').textContent = dePanel ? `Filtros (${dePanel})` : 'Filtros'
     const texto = el('buscado')
     texto.hidden = !elegido.texto
     texto.textContent = `«${elegido.texto}»`
@@ -161,10 +160,6 @@ export function iniciarLista(carros: Carro[]): Lista {
     void acomodar()
   })
   filtro.addEventListener('submit', (e) => e.preventDefault())
-  el('mas').addEventListener('click', () => {
-    const abierto = el('campos').classList.toggle('abre')
-    el('mas').setAttribute('aria-expanded', String(abierto))
-  })
   function limpiar() {
     Object.assign(elegido, SIN_FILTROS)
     el<HTMLInputElement>('q').value = ''
@@ -183,7 +178,9 @@ export function iniciarLista(carros: Carro[]): Lista {
   function bajar() {
     // Se baja a la lista cuando ya tiene los que son: si no, se vería el cambio a medio camino.
     void acomodar()
-    el('carros').scrollIntoView({ behavior: calma.matches ? 'instant' : 'smooth' })
+    // En el celular los filtros ocupan media pantalla: se baja hasta donde dice cuántos quedaron.
+    const destino = innerWidth > 820 ? el('carros') : el('cuantos').parentElement!
+    destino.scrollIntoView({ behavior: calma.matches ? 'instant' : 'smooth' })
   }
   return {
     buscar(texto) {

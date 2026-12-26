@@ -37,8 +37,8 @@ export function iniciarContacto(predio: Predio) {
     el('redes'),
     html`${redes.map(([i, red, url]) => (url ? conIcono(i, html`<a href="${url}" target="_blank" rel="noopener">${red}</a>`) : html``))}${(predio.whatsapp || predio.ejemplo) && conIcono('mensaje', html`<a data-wa>WhatsApp</a>`)}`,
   )
-  el('derechos').textContent = `${predio.nombre} © ${new Date().getFullYear()}. Todos los derechos reservados.`
-  el('muestra').hidden = !predio.ejemplo
+  // «Sitio de muestra» se quita solo cuando el predio empieza a trabajar con sus datos y los mensajes ya le llegan a él.
+  el('derechos').textContent = `${predio.nombre} © ${new Date().getFullYear()}. Todos los derechos reservados.${predio.ejemplo ? ' Sitio de muestra.' : ''}`
 
   for (const enlace of todos<HTMLAnchorElement>('a[data-wa]')) {
     enlace.hidden = !predio.whatsapp && !predio.ejemplo

@@ -65,7 +65,7 @@ export async function cargarEjemplo(base: Base, claves: { dueno: string; vendedo
     await base.consultar(
       `update app.configuracion set nombre = x ->> 'nombre', direccion = x ->> 'direccion', mapa = x ->> 'mapa', horario = x ->> 'horario', correo = x ->> 'correo',
               whatsapp = x ->> 'whatsapp', whatsapp_otro = x ->> 'whatsappOtro', whatsapp_compra = x ->> 'whatsappCompra', whatsapp_prueba = x ->> 'whatsappPrueba',
-              tiktok = x ->> 'tiktok', seguidores = x ->> 'seguidores', facebook = x ->> 'facebook', instagram = x ->> 'instagram', youtube = x ->> 'youtube',
+              tiktok = x ->> 'tiktok', facebook = x ->> 'facebook', instagram = x ->> 'instagram', youtube = x ->> 'youtube',
               ejemplo = true, ejemplo_al = app.gt(now())::date
          from (select $1::jsonb as x) p`,
       [JSON.stringify(PREDIO)],

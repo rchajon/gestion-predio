@@ -60,7 +60,6 @@ const REVISIONES: Record<string, (d: Datos) => Datos> = {
       whatsappCompra: telefono('whatsappCompra'),
       whatsappPrueba: telefono('whatsappPrueba'),
       tiktok,
-      seguidores: texto(d.seguidores, 10),
       facebook: exigir('facebook', validarRed('facebook', texto(d.facebook))),
       instagram: exigir('instagram', validarRed('instagram', texto(d.instagram))),
       youtube: exigir('youtube', validarRed('youtube', texto(d.youtube))),
