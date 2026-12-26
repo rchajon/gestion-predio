@@ -15,7 +15,7 @@ export function iniciarDestacados(carros: Carro[]) {
       // Si la segunda foto también es de anochecer, se enseña esa: la portada ya sale en la lista.
       const foto = c.fotos[1]?.noche ? c.fotos[1] : c.fotos[0]
       return html`<article class="fila">
-        <div class="escena">${imagen(c, foto, '(max-width: 820px) 100vw, 68vw')}</div>
+        <div class="lamina">${imagen(c, foto, '(max-width: 820px) 100vw, 68vw')}</div>
         <div class="rotulo">
           <h2>${sinAnio(c)}</h2>
           <p class="precio">${quetzales(c.precio)}</p>

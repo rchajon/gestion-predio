@@ -584,9 +584,9 @@ a {
 }
 #hilera .prende::after {
   opacity: 0;
-  animation: prende 0.5s ease;
+  animation: enciende 0.5s ease;
 }
-@keyframes prende {
+@keyframes enciende {
   0% {
     opacity: 0.76;
   }
@@ -774,13 +774,13 @@ a {
   /* En pantallas muy anchas manda el alto, para no recortarle al carro el techo ni las llantas. */
   --ancho: min(68%, 118svh);
 }
-.escena,
+.lamina,
 .fila::after {
   position: absolute;
   inset: 0 0 0 auto;
   z-index: -1;
 }
-.escena {
+.lamina {
   width: var(--ancho);
   overflow: hidden;
 }
@@ -792,7 +792,7 @@ a {
     linear-gradient(90deg, var(--noche), rgba(7, 12, 22, 0.92) 8%, rgba(7, 12, 22, 0.58) 20%, rgba(7, 12, 22, 0.18) 31%, rgba(7, 12, 22, 0) 42%),
     linear-gradient(rgba(7, 12, 22, 0.5), rgba(7, 12, 22, 0) 24%, rgba(7, 12, 22, 0) 68%, var(--noche));
 }
-.escena img {
+.lamina img {
   width: 100%;
   height: 112%;
   object-fit: cover;
@@ -828,7 +828,7 @@ a {
   .fila h2 {
     max-width: none;
   }
-  .escena,
+  .lamina,
   .fila::after {
     inset: 30px 0 auto;
     width: 100%;
