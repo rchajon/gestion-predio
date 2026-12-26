@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.wrangler', '.datos', 'src/panel/routeTree.gen.ts']),
+  globalIgnores(['dist', 'suelta', '.wrangler', '.datos', 'src/panel/routeTree.gen.ts']),
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [

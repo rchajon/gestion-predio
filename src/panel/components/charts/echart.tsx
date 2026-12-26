@@ -34,7 +34,7 @@ export function EChart({ option, label, className, style }: EChartProps) {
     const observador = new ResizeObserver(() => chart.resize())
     observador.observe(el)
 
-    // Repinta cuando la fuente IBM Plex termina de cargar (el canvas no lo hace solo).
+    // Repinta cuando la letra termina de cargar (el canvas no lo hace solo).
     document.fonts?.ready.then(() => {
       if (!chart.isDisposed()) chart.setOption(ultimaOpcion.current, { notMerge: true })
     })

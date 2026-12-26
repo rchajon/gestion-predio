@@ -22,8 +22,16 @@ export async function conectar(url?: string): Promise<Base> {
     process.exit(1)
   }
   const { default: pg } = await import('pg')
-  const cliente = new pg.Client({ connectionString: conexion, types: { getTypeParser: () => (v: unknown) => v } as never })
-  await cliente.connect()
+  // Para crear tablas, Neon pide la conexión directa: la misma dirección sin «-pooler».
+  // `pg` ya trata sslmode=require como verify-full; escrito así no imprime una advertencia.
+  const directa = conexion.replace('-pooler.', '.').replace('sslmode=require', 'sslmode=verify-full')
+  const cliente = new pg.Client({ connectionString: directa, types: { getTypeParser: () => (v: unknown) => v } as never })
+  await cliente.connect().catch((e: Error & { code?: string }) => {
+    const bloqueada = ['ETIMEDOUT', 'ECONNREFUSED', 'EHOSTUNREACH'].includes(e.code ?? '')
+    console.error(`No se pudo entrar a la base: ${e.message || e.code}`)
+    console.error(bloqueada ? 'Puede que tu red no deje salir por el puerto 5432. Prueba con otra, como la de tu celular.' : 'Copia otra vez la dirección completa en Neon. Si ya la tenías guardada, corrige BASE_DUENO en .env.')
+    process.exit(1)
+  })
   return {
     consultar: async (text, values) => (await cliente.query({ text, values: values as unknown[], rowMode: 'array' })).rows as (string | null)[][],
     ejecutar: async (sql) => void (await cliente.query(sql)),

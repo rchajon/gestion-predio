@@ -44,7 +44,7 @@ function Cuenta() {
     <div className="flex max-w-xl flex-col gap-4">
       <div className="mb-2 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Tu cuenta</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Tu cuenta</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {yo.nombre}, {yo.rol === 'dueno' ? 'dueño' : 'vendedor'}. Entras con {yo.correo}.
           </p>

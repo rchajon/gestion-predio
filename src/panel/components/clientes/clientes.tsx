@@ -392,7 +392,7 @@ export function TarjetaCliente({
           <Link
             to="/clientes/$id"
             params={{ id: cliente.id }}
-            className="text-base font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+            className="text-base font-semibold text-foreground underline-offset-4 hover:text-acento hover:underline"
           >
             {nombreCliente(cliente)}
           </Link>

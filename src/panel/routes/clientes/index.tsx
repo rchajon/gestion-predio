@@ -37,7 +37,7 @@ function Clientes() {
     <>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Clientes</h1>
           <p className="mt-1 text-sm text-muted-foreground">Quienes le vendieron un auto al predio y quienes compraron uno.</p>
         </div>
         <Button className="h-9" onClick={() => setNuevo(true)}>
@@ -66,7 +66,7 @@ function Clientes() {
               aria-current={activa ? 'page' : undefined}
               className={cn(
                 'shrink-0 border-b-2 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
-                activa ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                activa ? 'border-acento text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               {t.etiqueta}
@@ -187,7 +187,7 @@ function Paginacion({ pagina, paginas, total }: { pagina: number; paginas: numbe
   const desde = (pagina - 1) * POR_PAGINA + 1
   const hasta = Math.min(pagina * POR_PAGINA, total)
   const boton =
-    'inline-flex h-9 items-center gap-1 rounded-sm border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+    'inline-flex h-9 items-center gap-1 rounded-full border border-neutral-300 px-3.5 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
   const inactivo = 'pointer-events-none opacity-50'
   return (
     <nav aria-label="Páginas" className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">

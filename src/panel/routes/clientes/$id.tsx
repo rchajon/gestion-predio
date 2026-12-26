@@ -48,7 +48,7 @@ function DetalleCliente() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight">{nombreCliente(c)}</h1>
+              <h1 className="ancha text-2xl font-light sm:text-3xl">{nombreCliente(c)}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {resumenNegocios(c.negocios.filter((n) => n.tipo === 'vendio').length, c.negocios.filter((n) => n.tipo === 'compro').length)}
               </p>
@@ -72,13 +72,13 @@ function DetalleCliente() {
               )}
               <Dato etiqueta="NIT">{fmtNit(c.nit)}</Dato>
               <Dato etiqueta="Teléfono">
-                <a href={`tel:${telefonoCompleto(c.telefono)}`} className="underline-offset-4 hover:text-primary hover:underline">
+                <a href={`tel:${telefonoCompleto(c.telefono)}`} className="underline-offset-4 hover:text-acento hover:underline">
                   {fmtTelefono(c.telefono)}
                 </a>
               </Dato>
               <Dato etiqueta="Correo">
                 {c.correo ? (
-                  <a href={`mailto:${c.correo}`} title={c.correo} className="block truncate underline-offset-4 hover:text-primary hover:underline">
+                  <a href={`mailto:${c.correo}`} title={c.correo} className="block truncate underline-offset-4 hover:text-acento hover:underline">
                     {c.correo}
                   </a>
                 ) : (

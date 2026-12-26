@@ -1,10 +1,11 @@
 /**
- * Datos de ejemplo del predio (deterministas: misma semilla, mismos datos).
- * Solo se cargan en una base vacía (ver ejemplo.ts).
+ * Historia inventada para la muestra: compras, gastos, ventas y clientes de los últimos 26 meses (misma semilla, mismos datos).
+ * Los carros que están a la venta no salen de aquí: son los de vegas.ts. Solo se cargan en una base vacía (ver ejemplo.ts).
  */
 
 import { verificadorCui, verificadorNit } from '../src/panel/lib/validar.ts'
 import { COLORES, type Carroceria, type Combustible, type FormaPago, type TipoGasto } from '../src/panel/api/tipos.ts'
+import { CARROS, type CarroPublicado } from './vegas.ts'
 
 const DIA = 86_400_000
 
@@ -59,52 +60,49 @@ interface VehiculoBase {
 export interface Vehiculo extends Omit<VehiculoBase, 'venta'> {
   venta: (NonNullable<VehiculoBase['venta']> & { compradorId: string }) | null
   modalidad: 'propio' | 'consignacion'
-  ficha: { color: string; combustible: Combustible; kilometraje: number; vin: string; numeroMotor: string }
+  ficha: { color: string; combustible: Combustible; kilometraje: number | null; vin: string; numeroMotor: string }
   proveedorId: string
   notas: Nota[]
+  /** Solo los carros de verdad: cómo se enseñan en el catálogo */
+  publicado?: CarroPublicado
 }
 
 /** Perfil por marca: días base para vender y margen objetivo. */
 const PERFIL: Record<string, { dias: number; margen: number }> = {
-  Toyota: { dias: 24, margen: 0.155 },
-  Honda: { dias: 30, margen: 0.145 },
-  Mazda: { dias: 35, margen: 0.13 },
-  Nissan: { dias: 38, margen: 0.12 },
-  Hyundai: { dias: 40, margen: 0.12 },
-  Kia: { dias: 43, margen: 0.115 },
-  Mitsubishi: { dias: 47, margen: 0.135 },
-  Suzuki: { dias: 52, margen: 0.105 },
-  Ford: { dias: 64, margen: 0.1 },
-  Chevrolet: { dias: 72, margen: 0.08 },
+  Toyota: { dias: 12, margen: 0.17 },
+  Honda: { dias: 15, margen: 0.16 },
+  Mazda: { dias: 18, margen: 0.15 },
+  Nissan: { dias: 19, margen: 0.14 },
+  Hyundai: { dias: 20, margen: 0.14 },
+  Kia: { dias: 22, margen: 0.13 },
+  Mitsubishi: { dias: 24, margen: 0.15 },
+  Ford: { dias: 32, margen: 0.12 },
+  Chevrolet: { dias: 36, margen: 0.1 },
 }
 
+/** Lo que vende un predio como este: carros de 6 a 22 años. El precio es el de uno de 6. */
 const MODELOS: [marca: string, modelo: string, carroceria: Carroceria, precioBase: number][] = [
-  ['Toyota', 'Hilux', 'Pickup', 235_000],
-  ['Toyota', 'RAV4', 'SUV', 215_000],
-  ['Toyota', 'Corolla', 'Sedán', 145_000],
-  ['Toyota', 'Yaris', 'Hatchback', 105_000],
-  ['Toyota', 'Hiace', 'Microbús', 260_000],
-  ['Nissan', 'Frontier', 'Pickup', 205_000],
-  ['Nissan', 'Sentra', 'Sedán', 120_000],
-  ['Nissan', 'X-Trail', 'SUV', 175_000],
-  ['Hyundai', 'Tucson', 'SUV', 170_000],
-  ['Hyundai', 'Accent', 'Sedán', 95_000],
-  ['Hyundai', 'H-1', 'Microbús', 190_000],
-  ['Kia', 'Sportage', 'SUV', 165_000],
-  ['Kia', 'Rio', 'Hatchback', 90_000],
-  ['Kia', 'Picanto', 'Hatchback', 72_000],
-  ['Mazda', 'CX-5', 'SUV', 185_000],
-  ['Mazda', 'Mazda 3', 'Sedán', 125_000],
-  ['Honda', 'CR-V', 'SUV', 195_000],
-  ['Honda', 'Civic', 'Sedán', 140_000],
-  ['Mitsubishi', 'L200', 'Pickup', 185_000],
-  ['Mitsubishi', 'Montero Sport', 'SUV', 225_000],
-  ['Suzuki', 'Swift', 'Hatchback', 85_000],
-  ['Suzuki', 'Vitara', 'SUV', 140_000],
-  ['Chevrolet', 'Spark', 'Hatchback', 60_000],
-  ['Chevrolet', 'Tracker', 'SUV', 125_000],
-  ['Ford', 'Ranger', 'Pickup', 200_000],
-  ['Ford', 'Escape', 'SUV', 150_000],
+  ['Toyota', 'Corolla', 'Sedán', 72_000],
+  ['Toyota', 'Yaris', 'Hatchback', 56_000],
+  ['Toyota', 'RAV4', 'SUV', 98_000],
+  ['Toyota', 'Hilux', 'Pickup', 128_000],
+  ['Honda', 'Civic', 'Sedán', 74_000],
+  ['Honda', 'CR-V', 'SUV', 92_000],
+  ['Honda', 'Fit', 'Hatchback', 58_000],
+  ['Mazda', '3', 'Sedán', 66_000],
+  ['Mazda', 'Protegé', 'Sedán', 42_000],
+  ['Nissan', 'Sentra', 'Sedán', 52_000],
+  ['Nissan', 'Frontier', 'Pickup', 105_000],
+  ['Hyundai', 'Accent', 'Sedán', 46_000],
+  ['Hyundai', 'Tucson', 'SUV', 82_000],
+  ['Hyundai', 'Elantra', 'Sedán', 54_000],
+  ['Kia', 'Rio', 'Hatchback', 45_000],
+  ['Kia', 'Sportage', 'SUV', 80_000],
+  ['Mitsubishi', 'Lancer', 'Sedán', 50_000],
+  ['Mitsubishi', 'L200', 'Pickup', 110_000],
+  ['Ford', 'Focus', 'Sedán', 48_000],
+  ['Ford', 'Escape', 'SUV', 70_000],
+  ['Chevrolet', 'Aveo', 'Sedán', 38_000],
 ]
 
 const PAGOS: { nombre: FormaPago; peso: number }[] = [
@@ -143,7 +141,40 @@ export interface Semilla {
 
 /** Genera unos 26 meses de historia que terminan hoy. */
 export function generarSemilla(ahora: number): Semilla {
-  return completarSemilla(generarBase(ahora), ahora)
+  // De la historia inventada solo quedan los ya vendidos, y ninguno tan reciente como para salir en el catálogo.
+  const historia = generarBase(ahora).filter((v) => v.venta && v.venta.fecha < ahora - 11 * DIA)
+  const base = [...historia, ...carrosDeVerdad(ahora)].map((v, i) => ({ ...v, id: `V-${String(i + 1).padStart(5, '0')}` }))
+  return completarSemilla(base, ahora)
+}
+
+/** Los carros de TikTok con costos inventados. El primero de la lista es el más reciente. */
+function carrosDeVerdad(ahora: number): (VehiculoBase & { publicado: CarroPublicado })[] {
+  const mediodia = new Date(ahora).setHours(12, 0, 0, 0)
+  return CARROS.map((c, i) => {
+    const fechaDisponible = mediodia - (i + 1) * DIA
+    const fechaCompra = fechaDisponible - (3 + (i % 4)) * DIA
+    const gastos = (
+      [
+        ['tramites', 'Solvencia y traspaso', 450 + i * 25],
+        ['mecanica', 'Servicio y cambio de aceite', Math.round((c.precio * 0.012) / 50) * 50 + 300],
+      ] as [TipoGasto, string, number][]
+    ).map(([tipo, descripcion, monto], n) => ({ id: `G-V${i}${n}`, fecha: fechaCompra + (n + 1) * DIA, tipo, descripcion, monto }))
+    return {
+      id: '',
+      marca: c.marca,
+      modelo: c.modelo,
+      anio: c.anio,
+      carroceria: c.carroceria,
+      placa: '',
+      fechaCompra,
+      precioCompra: Math.round((c.precio * 0.82) / 500) * 500,
+      fechaDisponible,
+      precioPedido: c.precio,
+      venta: c.vendido ? { fecha: mediodia - 3 * DIA, precio: c.precio, vendedor: VENDEDORES[0].nombre, formaPago: 'Contado' as const } : null,
+      gastos,
+      publicado: c,
+    }
+  })
 }
 
 function generarBase(ahora: number): VehiculoBase[] {
@@ -173,13 +204,13 @@ function generarBase(ahora: number): VehiculoBase[] {
   let sigGasto = 1
 
   for (let d = 0; d < dias; d++) {
-    const llegadas = rnd() < 0.2 ? 2 : 1
+    const llegadas = rnd() < 0.62 ? 1 : 0
     for (let k = 0; k < llegadas; k++) {
       const [marca, modelo, carroceria, precioBase] = MODELOS[Math.floor(rnd() * MODELOS.length)]
       const perfil = PERFIL[marca]
-      const anio = anioActual - 3 - Math.floor(rnd() * 11)
+      const anio = anioActual - 6 - Math.floor(rnd() * 16)
       const edad = anioActual - anio
-      const precioCompra = redondear(precioBase * Math.max(0.42, 1 - 0.055 * (edad - 2)) * entre(0.92, 1.08), 500)
+      const precioCompra = redondear(precioBase * Math.max(0.24, 1 - 0.07 * (edad - 6)) * entre(0.92, 1.08), 500)
       const fechaCompra = inicio + d * DIA + (8 + Math.floor(rnd() * 9)) * 3_600_000
       if (fechaCompra > ahora) continue
 
@@ -199,18 +230,18 @@ function generarBase(ahora: number): VehiculoBase[] {
         })
       }
       const enPrep = () => fechaCompra + Math.floor(rnd() * diasPrep) * DIA
-      if (rnd() < 0.4) gasto('traslado', entre(350, 900), fechaCompra)
-      gasto('mecanica', entre(800, 4_800), enPrep())
-      if (rnd() < 0.45) gasto('pintura', entre(1_500, 6_500), enPrep())
-      if (rnd() < 0.3) gasto('llantas', entre(2_400, 5_400), enPrep())
-      gasto('limpieza', entre(400, 950), fechaCompra + (diasPrep - 1) * DIA)
-      gasto('tramites', entre(600, 1_250), enPrep())
+      if (rnd() < 0.4) gasto('traslado', entre(250, 700), fechaCompra)
+      gasto('mecanica', entre(300, 2_400), enPrep())
+      if (rnd() < 0.4) gasto('pintura', entre(600, 2_800), enPrep())
+      if (rnd() < 0.25) gasto('llantas', entre(900, 2_600), enPrep())
+      gasto('limpieza', entre(150, 400), fechaCompra + (diasPrep - 1) * DIA)
+      gasto('tramites', entre(350, 900), enPrep())
 
       const costoPrep = gastos.reduce((s, g) => s + g.monto, 0)
       const base = precioCompra + costoPrep
       const fechaDisponible = fechaCompra + diasPrep * DIA
       const disponible = fechaDisponible <= ahora
-      if (disponible && rnd() < 0.5) gasto('publicidad', entre(300, 900), fechaDisponible + 2 * DIA)
+      if (disponible && rnd() < 0.5) gasto('publicidad', entre(100, 350), fechaDisponible + 2 * DIA)
 
       const lentitud = Math.exp(gauss() * 0.5) / (0.85 + vendedor.habilidad * 0.15)
       const diasVenta = Math.max(
@@ -274,7 +305,7 @@ const OBSERVACIONES = [
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 /** Agrega ficha técnica, modalidad, clientes y notas. Usa su propio generador para no cambiar las cifras de compras y ventas. */
-function completarSemilla(base: VehiculoBase[], ahora: number): Semilla {
+function completarSemilla(base: (VehiculoBase & { publicado?: CarroPublicado })[], ahora: number): Semilla {
   const rnd = mulberry32(5021)
   const entre = (min: number, max: number) => min + rnd() * (max - min)
   const uno = <T>(xs: T[]) => xs[Math.floor(rnd() * xs.length)]
@@ -321,10 +352,10 @@ function completarSemilla(base: VehiculoBase[], ahora: number): Semilla {
       base.carroceria === 'Pickup' || base.carroceria === 'Microbús'
         ? rnd() < 0.75 ? 'Diésel' : 'Gasolina'
         : rnd() < 0.06 ? 'Híbrido' : 'Gasolina'
-    const consignacion = rnd() < 0.2
+    const consignacion = !base.publicado && rnd() < 0.2
     const proveedor = cliente(base.fechaCompra)
     const notas: Nota[] = []
-    const nNotas = rnd() < 0.55 ? 1 + Math.floor(rnd() * 3) : 0
+    const nNotas = !base.publicado && rnd() < 0.55 ? 1 + Math.floor(rnd() * 3) : 0
     for (let i = 0; i < nNotas; i++) {
       const fin = base.venta?.fecha ?? Math.max(base.fechaCompra, ahora - DIA)
       notas.push({
@@ -337,7 +368,7 @@ function completarSemilla(base: VehiculoBase[], ahora: number): Semilla {
     return {
       ...base,
       modalidad: consignacion ? 'consignacion' : 'propio',
-      ficha: {
+      ficha: base.publicado ? { color: base.publicado.color, combustible: base.publicado.combustible, kilometraje: null, vin: '', numeroMotor: '' } : {
         color: uno(COLORES.slice(0, rnd() < 0.7 ? 4 : COLORES.length)),
         combustible,
         kilometraje: Math.round((Math.max(1, edad) * entre(11_000, 21_000)) / 100) * 100,

@@ -36,7 +36,7 @@ export function base() {
       borderWidth: 1,
       padding: [8, 10],
       textStyle: { fontFamily: fuente(), fontSize: 12, color: token('color-neutral-900') },
-      extraCssText: 'border-radius:4px; box-shadow: var(--shadow-overlay);',
+      extraCssText: 'border-radius:12px; box-shadow: var(--shadow-overlay);',
       confine: true,
     },
   }

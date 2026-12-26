@@ -1,0 +1,7 @@
+# Los archivos de texto se guardan igual en Windows, Mac y Linux.
+* text=auto eol=lf
+*.csv -text
+*.webp binary
+*.woff2 binary
+*.onnx binary
+*.vuelta binary

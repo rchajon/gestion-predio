@@ -1,7 +1,7 @@
 {
   // Configuración de Cloudflare. La conexión a la base es un secreto y no va aquí: la sube `npm run desplegar`.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gestion-predio",
+  "name": "vegas-company",
   "main": "servidor/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
@@ -14,7 +14,11 @@
     // Fotos, catálogo publicado y copias. Cloudflare lo crea la primera vez que se publica.
     { "binding": "ARCHIVOS" },
   ],
-  // 2:00 a. m. en Guatemala: copia de seguridad.
+  "vars": {
+    // El almacén gratis es de 1,000 MB por cuenta de Cloudflare. Si una cuenta tiene varios predios, reparte este número entre ellos.
+    "MB_FOTOS": 800,
+  },
+  // 2:00 a. m. en Guatemala: copia de seguridad y limpieza de fotos.
   "triggers": { "crons": ["0 8 * * *"] },
   "observability": { "enabled": true },
 }

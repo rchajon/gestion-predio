@@ -1,22 +1,24 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/ibm-plex-sans";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* La misma letra del catálogo: una sola, que se ensancha para los títulos y las cifras. */
+@font-face {
+  font-family: Vegas;
+  src: url("../letra/vegas.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-stretch: 25% 151%;
+  font-display: swap;
+}
+
 /*
- * ============================================================
- *  Sistema de diseño "Libro Mayor Suizo"
- *  Fuente de verdad visual.
- *  Se eliminan las paletas, sombras, tamaños y fuentes por
- *  defecto de Tailwind: solo existen los tokens de este bloque.
- * ============================================================
+ * El panel usa los colores del catálogo: la noche, la losa, la niebla, lo claro y la brasa.
+ * La brasa marca dónde estás y qué se puede tocar; los datos van en los azules del cielo.
+ * Aquí se quitan las paletas, sombras y tamaños que trae Tailwind: solo existe lo de este bloque.
  */
 @theme static {
-  /* --- Reset de valores por defecto de Tailwind --- */
   --color-*: initial;
   --shadow-*: initial;
   --inset-shadow-*: initial;
@@ -24,39 +26,41 @@
   --text-*: initial;
   --font-*: initial;
 
-  /* --- Básicos --- */
   --color-white: #ffffff;
   --color-black: #000000;
+  --color-noche: #070c16;
+  --color-claro: #f4f7fc;
+  --color-niebla: #b9c5d8;
+  --color-brasa: #eab07f;
 
-  /* --- Azul cobalto (marca y datos). Marca = 600 --- */
-  --color-brand-50: #eff4ff;
-  --color-brand-100: #dbe6fe;
-  --color-brand-200: #bfd3fe;
-  --color-brand-300: #93b4fd;
-  --color-brand-400: #6090fa;
-  --color-brand-500: #3b6ef5;
-  --color-brand-600: #2552e0;
-  --color-brand-700: #1d41c2;
-  --color-brand-800: #1e389d;
-  --color-brand-900: #1e327c;
-  --color-brand-950: #141f4d;
+  /* --- El cielo al anochecer, de claro a oscuro: gráficos y etiquetas --- */
+  --color-brand-50: #edf2f9;
+  --color-brand-100: #dbe5f2;
+  --color-brand-200: #bccde4;
+  --color-brand-300: #9ab2d3;
+  --color-brand-400: #7f9bc3;
+  --color-brand-500: #5d7ba8;
+  --color-brand-600: #44618d;
+  --color-brand-700: #334b70;
+  --color-brand-800: #263a59;
+  --color-brand-900: #1a2942;
+  --color-brand-950: #152034;
 
-  /* --- Neutros fríos --- */
+  /* --- Neutros, de día --- */
   --color-neutral-0: #ffffff; /* superficie de tarjeta */
-  --color-neutral-50: #f7f8fa; /* fondo de página */
-  --color-neutral-100: #eef0f4; /* retícula de gráficos, hover */
-  --color-neutral-200: #dde1e8; /* borde */
-  --color-neutral-300: #c3c9d4;
-  --color-neutral-400: #868fa0; /* borde fuerte / input (3.26:1) */
-  --color-neutral-500: #646e80; /* texto terciario (5.14:1) */
-  --color-neutral-600: #4b5466; /* texto secundario (7.61:1) */
-  --color-neutral-700: #363e4e;
-  --color-neutral-800: #232a38;
-  --color-neutral-900: #151a24; /* texto principal (17.4:1) */
+  --color-neutral-50: #f1f4f8; /* fondo de página */
+  --color-neutral-100: #e7ecf3; /* retícula de gráficos, hover */
+  --color-neutral-200: #d6dee9; /* borde */
+  --color-neutral-300: #b8c3d3;
+  --color-neutral-400: #7c899e; /* borde fuerte / input */
+  --color-neutral-500: #5c697e; /* texto terciario */
+  --color-neutral-600: #46536a; /* texto secundario */
+  --color-neutral-700: #2f3b4f;
+  --color-neutral-800: #1a2536;
+  --color-neutral-900: #0a111e; /* texto principal */
 
-  /* --- Semánticos: SOLO semáforo de inventario y alertas de KPI ---
-     *-fill: relleno de barras (≥3:1 sobre blanco)
-     *-text: texto, íconos y barra de alerta (≥4.5:1)            */
+  /* --- Semánticos: SOLO semáforo de inventario y alertas ---
+     *-fill: relleno de barras; *-text: texto, íconos y barra de alerta */
   --color-ok-fill: #16a34a;
   --color-ok-text: #15803d;
   --color-ok-subtle: #ecfdf3;
@@ -66,49 +70,53 @@
   --color-bad-fill: #dc2626;
   --color-bad-text: #b91c1c;
   --color-bad-subtle: #fef2f2;
-  --color-bad-onbrand: #fef2f2; /* texto de pérdida sobre el panel azul de ganancia (igual en ambos temas) */
+  --color-bad-onbrand: #ffc9c4; /* pérdida sobre el cielo de la ganancia (igual en los dos temas) */
 
   /* --- Tipografía --- */
-  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: Vegas, ui-sans-serif, system-ui, sans-serif;
 
-  /* Escala tipográfica (densidad media; texto base de interfaz = sm) */
-  --text-xs: 0.75rem; /* 12px — etiquetas, ejes */
-  --text-xs--line-height: 1rem;
-  --text-sm: 0.875rem; /* 14px — texto de interfaz y tablas */
-  --text-sm--line-height: 1.25rem;
-  --text-base: 1rem; /* 16px */
+  --text-xs: 0.78rem; /* etiquetas, ejes */
+  --text-xs--line-height: 1.1rem;
+  --text-sm: 0.9rem; /* texto de interfaz y tablas */
+  --text-sm--line-height: 1.3rem;
+  --text-base: 1rem;
   --text-base--line-height: 1.5rem;
-  --text-lg: 1.125rem; /* 18px — título de tarjeta/sección */
+  --text-lg: 1.125rem;
   --text-lg--line-height: 1.625rem;
-  --text-xl: 1.25rem; /* 20px */
+  --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.5rem; /* 24px — título de página */
-  --text-2xl--line-height: 2rem;
-  --text-kpi: 2.25rem; /* 36px — número KPI escritorio */
+  --text-2xl: 1.5rem; /* título de página en el celular */
+  --text-2xl--line-height: 1.9rem;
+  --text-3xl: 2rem; /* título de página */
+  --text-3xl--line-height: 2.4rem;
+  --text-kpi: 2rem; /* cifra de tarjeta en computadora */
   --text-kpi--line-height: 2.5rem;
-  --text-kpi--letter-spacing: -0.02em;
-  --text-kpi-sm: 1.75rem; /* 28px — número KPI en móvil */
-  --text-kpi-sm--line-height: 2.25rem;
-  --text-kpi-sm--letter-spacing: -0.015em;
-  --text-hero: 3.5rem; /* 56px — indicador rey (ROI), uno por pantalla */
-  --text-hero--line-height: 1;
-  --text-hero--letter-spacing: -0.03em;
+  --text-kpi-sm: 1.5rem; /* cifra de tarjeta en el celular */
+  --text-kpi-sm--line-height: 2rem;
 
   /* --- Sombra: una sola, solo para capas flotantes --- */
-  --shadow-overlay: 0 4px 16px -2px rgb(21 26 36 / 0.12), 0 1px 3px rgb(21 26 36 / 0.08);
+  --shadow-overlay: 0 12px 40px -8px rgb(10 17 30 / 0.22), 0 2px 6px rgb(10 17 30 / 0.08);
 
   /* --- Movimiento bajo --- */
-  --default-transition-duration: 120ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 140ms;
+  --ease-standard: cubic-bezier(0.19, 1, 0.22, 1);
 
   /* --- Series de gráficos (ECharts) --- */
-  --color-series-1: var(--color-brand-600); /* serie principal */
-  --color-series-2: var(--color-brand-400); /* comparativo / meta (3.06:1) */
-  --color-series-3: var(--color-brand-800);
-  --color-series-4: var(--color-neutral-400);
-  --color-series-5: var(--color-brand-950);
+  --color-series-1: var(--color-brand-600);
+  --color-series-2: #bd7740;
+}
+
+/* Títulos y cifras: anchos y delgados, como en el catálogo. */
+@utility ancha {
+  font-stretch: 151%;
+  letter-spacing: -0.035em;
+  font-variant-numeric: proportional-nums;
+  text-wrap: balance;
+}
+/* El cielo con que termina el catálogo. Aquí solo lo llevan la entrada y la ganancia: es lo que hay que ver primero. */
+@utility tarde {
+  background-color: #14213a;
+  background-image: linear-gradient(#0a1220, #14213a 42%, #2a3955 76%, #5a515f 93%, #86705f);
 }
 
 /* Puente: tokens de shadcn/ui -> tokens del sistema */
@@ -128,39 +136,23 @@
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-acento: var(--acento);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Radios: 2px controles, 4px tarjetas. Nada más redondeado
-     (excepto rounded-full para avatares/indicadores). */
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
-  --radius-3xl: 4px;
-  --radius-4xl: 4px;
+  /* Radios: los botones y las etiquetas son redondos; las tarjetas, como las fotos del catálogo pero en chico. */
+  --radius-xs: 4px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
 }
 
 :root {
-  --radius: 4px;
+  --radius: 18px;
 
   --background: var(--color-neutral-50);
   --foreground: var(--color-neutral-900);
@@ -168,90 +160,62 @@
   --card-foreground: var(--color-neutral-900);
   --popover: var(--color-neutral-0);
   --popover-foreground: var(--color-neutral-900);
-  --primary: var(--color-brand-600);
-  --primary-foreground: var(--color-white);
+  --primary: var(--color-neutral-900);
+  --primary-foreground: var(--color-claro);
   --secondary: var(--color-neutral-100);
   --secondary-foreground: var(--color-neutral-900);
   --muted: var(--color-neutral-100);
   --muted-foreground: var(--color-neutral-600);
   --subtle-foreground: var(--color-neutral-500);
-  --accent: var(--color-brand-50);
-  --accent-foreground: var(--color-brand-700);
+  --accent: var(--color-brand-100);
+  --accent-foreground: var(--color-brand-900);
+  --acento: #96501c; /* la brasa, oscurecida para leerse sobre blanco (6:1) */
   --destructive: var(--color-bad-text);
   --border: var(--color-neutral-200);
   --border-strong: var(--color-neutral-400);
   --input: var(--color-neutral-400);
-  --ring: var(--color-brand-600);
-
-  --chart-1: var(--color-series-1);
-  --chart-2: var(--color-series-2);
-  --chart-3: var(--color-series-3);
-  --chart-4: var(--color-series-4);
-  --chart-5: var(--color-series-5);
-
-  --sidebar: var(--color-neutral-0);
-  --sidebar-foreground: var(--color-neutral-900);
-  --sidebar-primary: var(--color-brand-600);
-  --sidebar-primary-foreground: var(--color-white);
-  --sidebar-accent: var(--color-brand-50);
-  --sidebar-accent-foreground: var(--color-brand-700);
-  --sidebar-border: var(--color-neutral-200);
-  --sidebar-ring: var(--color-brand-600);
+  --ring: var(--acento);
 
   color-scheme: light;
 }
 
 /*
- * ============================================================
- *  Modo oscuro. Se activa con la clase .dark en <html> (src/lib/tema.ts).
- *  Se redefinen los tokens (escala neutra invertida, semánticos y series),
- *  así toda utilidad que los use cambia sola. La escala de marca no se toca:
- *  el panel de ganancia (brand-700) conserva su azul en ambos temas.
- *  Contrastes verificados: texto ≥6.5:1, texto de marca ≥5.5:1, controles ≥4.5:1.
- * ============================================================
+ * De noche: es como abre el panel, igual que el catálogo. La clase .dark va en <html> (lib/tema.ts).
+ * Se redefinen los neutros (escala invertida), los semánticos y las series, así todo lo que los usa cambia solo.
  */
 .dark {
-  --color-neutral-0: #181d29; /* superficie de tarjeta */
-  --color-neutral-50: #0f131b; /* fondo de página */
-  --color-neutral-100: #202736; /* retícula de gráficos, hover */
-  --color-neutral-200: #2c3445; /* borde */
-  --color-neutral-300: #404a5e;
-  --color-neutral-400: #7d879a; /* borde fuerte / input (4.7:1) */
-  --color-neutral-500: #99a2b4; /* texto terciario (6.6:1) */
-  --color-neutral-600: #b3bbca; /* texto secundario (8.7:1) */
-  --color-neutral-700: #cbd1dc;
-  --color-neutral-800: #e0e4eb;
-  --color-neutral-900: #eef0f4; /* texto principal (14.8:1) */
+  --color-neutral-0: #111927; /* la losa: superficie de tarjeta */
+  --color-neutral-50: #070c16; /* la noche: fondo de página */
+  --color-neutral-100: #1b2638; /* retícula de gráficos, hover */
+  --color-neutral-200: #243147; /* borde */
+  --color-neutral-300: #3a4a63;
+  --color-neutral-400: #74839c; /* borde fuerte / input */
+  --color-neutral-500: #94a3ba; /* texto terciario */
+  --color-neutral-600: #a7b5ca; /* la niebla: texto secundario */
+  --color-neutral-700: #c4d0e1;
+  --color-neutral-800: #dee6f1;
+  --color-neutral-900: #f4f7fc; /* lo claro: texto principal */
 
-  --color-ok-fill: #22c55e;
-  --color-ok-text: #4ade80;
-  --color-ok-subtle: #0f2a1a;
-  --color-warn-fill: #f59e0b;
-  --color-warn-text: #fbbf24;
-  --color-warn-subtle: #2b1f0a;
-  --color-bad-fill: #ef4444;
-  --color-bad-text: #f87171;
-  --color-bad-subtle: #2d1417;
+  --color-ok-fill: #3fb86f;
+  --color-ok-text: #6fd698;
+  --color-ok-subtle: #10281c;
+  --color-warn-fill: #e0a02c;
+  --color-warn-text: #f3c25a;
+  --color-warn-subtle: #2a200d;
+  --color-bad-fill: #e5544b;
+  --color-bad-text: #ff8d84;
+  --color-bad-subtle: #321618;
 
-  --shadow-overlay: 0 4px 16px -2px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-overlay: 0 16px 48px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
 
   --color-series-1: var(--color-brand-400);
-  --color-series-2: var(--color-brand-300);
-  --color-series-3: var(--color-brand-200);
-  --color-series-4: var(--color-neutral-400);
-  --color-series-5: var(--color-brand-100);
+  --color-series-2: var(--color-brasa);
 
-  --primary: var(--color-brand-400);
-  --primary-foreground: var(--color-neutral-50);
-  --accent: var(--color-brand-950);
+  --accent: #22324c;
   --accent-foreground: var(--color-brand-100);
-  --ring: var(--color-brand-400);
-
-  --sidebar-primary: var(--color-brand-400);
-  --sidebar-primary-foreground: var(--color-neutral-50);
-  --sidebar-accent: var(--color-brand-950);
-  --sidebar-accent-foreground: var(--color-brand-100);
-  --sidebar-ring: var(--color-brand-400);
+  --primary-foreground: var(--color-noche);
+  --acento: var(--color-brasa);
+  --ring: var(--color-brasa);
 
   color-scheme: dark;
 }
@@ -267,7 +231,7 @@
   }
   body {
     @apply bg-background text-foreground text-sm;
-    /* Cifras tabulares en toda la interfaz: los números se alinean en KPIs y tablas */
+    /* Las cifras miden lo mismo, así se alinean en las tablas */
     font-variant-numeric: tabular-nums;
   }
   p,

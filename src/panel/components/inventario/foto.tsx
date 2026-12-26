@@ -31,6 +31,12 @@ const SILUETA: Record<Carroceria, { cuerpo: string; ventana: string; ruedas: [nu
     ruedas: [26, 92],
     r: 8,
   },
+  Deportivo: {
+    cuerpo: 'M8 36 L8 28 Q10 24 24 23 L42 16 Q46 14 53 14 L66 14 Q73 14 79 18 L90 24 Q109 26 112 31 L112 36 Z',
+    ventana: 'M45 22 L52 17 L63 17 L63 22 Z M67 17 Q73 17 77 20 L81 23 L67 22 Z',
+    ruedas: [28, 92],
+    r: 7,
+  },
   Microbús: {
     cuerpo: 'M8 36 L8 9 Q8 5 13 5 L96 5 Q102 5 106 10 L113 21 L113 36 Z',
     ventana: 'M14 10 L32 10 L32 18 L14 18 Z M36 10 L54 10 L54 18 L36 18 Z M58 10 L76 10 L76 18 L58 18 Z M80 10 L98 10 Q102 10 105 14 L108 18 L80 18 Z',

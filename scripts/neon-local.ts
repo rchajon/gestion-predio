@@ -9,6 +9,8 @@ export type Ejecutor = (sql: string, valores: unknown[]) => Promise<(string | nu
 
 export function abrirNeonLocal(ejecutar: Ejecutor, puerto: number): Promise<Server> {
   const servidor = createServer(async (req, res) => {
+    // Un cuerpo largo llega en pedazos, y una tilde puede quedar partida entre dos.
+    req.setEncoding('utf8')
     let cuerpo = ''
     for await (const parte of req) cuerpo += parte
     const { query, params } = JSON.parse(cuerpo) as Peticion

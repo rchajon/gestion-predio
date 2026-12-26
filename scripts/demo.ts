@@ -7,7 +7,8 @@ import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { conectarLocal, RAIZ } from './conexion.ts'
-import { cargarEjemplo } from './ejemplo.ts'
+import { cargarEjemplo, DUENO } from './ejemplo.ts'
+import { subirFotos } from './fotos.ts'
 import { migrar } from './migraciones.ts'
 import { abrirNeonLocal } from './neon-local.ts'
 
@@ -28,8 +29,9 @@ mkdirSync(carpeta, { recursive: true })
 const base = await conectarLocal(path.join(carpeta, 'base'))
 await migrar(base)
 const [fila] = await base.consultar('select count(*) from app.usuarios')
-if (fila[0] === '0') {
-  console.log('Cargando los datos de ejemplo…')
+const nueva = fila[0] === '0'
+if (nueva) {
+  console.log('Cargando los carros de muestra…')
   await cargarEjemplo(base, { dueno: CLAVE, vendedora: CLAVE })
 }
 
@@ -68,6 +70,10 @@ process.on('SIGINT', () => servidor.kill('SIGINT'))
 for (let i = 0; i < 120; i++) {
   if (await fetch(`http://127.0.0.1:${PUERTO}/api/catalogo`).then((r) => r.ok, () => false)) break
   await new Promise((r) => setTimeout(r, 500))
+}
+if (nueva) {
+  console.log('Subiendo sus fotos…')
+  await subirFotos(`http://127.0.0.1:${PUERTO}`, DUENO.correo, CLAVE)
 }
 console.log(`
   Catálogo público:  http://localhost:${PUERTO}

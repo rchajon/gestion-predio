@@ -7,11 +7,13 @@ import { ajustesQuery, useGuardarAjustes, useGuardarUsuario, useYo } from '@/api
 import type { Rol, Usuario } from '@/api/tipos'
 import { Campo, ErrorFormulario } from '@/components/campo'
 import { ErrorCarga, EsqueletoPagina } from '@/components/estados'
-import { Botones, Dialogo, Opciones } from '@/components/inventario/formularios'
+import { Importar } from '@/components/importar'
+import { Botones, Dialogo, Opciones, Seccion } from '@/components/inventario/formularios'
 import { Panel } from '@/components/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { soloDueno } from '@/lib/acceso'
+import { fmtEntero } from '@/lib/format'
 import { descripcionDe, limpiarAlEditar, mensajeDeError, texto, type Errores } from '@/lib/formulario'
 import { fmtTelefono } from '@/lib/validar'
 
@@ -27,14 +29,17 @@ function Ajustes() {
   const { data, isPending, isError, refetch } = useQuery(ajustesQuery())
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Ajustes</h1>
+      <h1 className="mb-6 ancha text-2xl font-light sm:text-3xl">Ajustes</h1>
       {isPending ? (
         <EsqueletoPagina tarjetas={0} bloques={['h-[420px]', 'h-[280px]']} />
       ) : isError ? (
         <ErrorCarga onReintentar={() => void refetch()} />
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <DatosPredio d={data} />
+          <div className="grid gap-4">
+            <DatosPredio d={data} />
+            <Importar />
+          </div>
           <Equipo equipo={data.equipo} />
         </div>
       )}
@@ -56,10 +61,19 @@ function DatosPredio({ d }: { d: AjustesData }) {
       await guardar.mutateAsync({
         nombre: texto(fd, 'nombre'),
         direccion: texto(fd, 'direccion'),
+        mapa: texto(fd, 'mapa'),
         horario: texto(fd, 'horario'),
+        correo: texto(fd, 'correo'),
         whatsapp: texto(fd, 'whatsapp'),
-        tasa: Number(texto(fd, 'tasa').replace(/[%\s]/g, '').replace(',', '.')) / 100,
-        tema: texto(fd, 'tema') as 'noche' | 'dia',
+        whatsappOtro: texto(fd, 'whatsappOtro'),
+        whatsappCompra: texto(fd, 'whatsappCompra'),
+        whatsappPrueba: texto(fd, 'whatsappPrueba'),
+        tiktok: texto(fd, 'tiktok'),
+        seguidores: texto(fd, 'seguidores'),
+        facebook: texto(fd, 'facebook'),
+        instagram: texto(fd, 'instagram'),
+        youtube: texto(fd, 'youtube'),
+        verPlaca: fd.get('verPlaca') === 'on',
       })
     } catch (error) {
       setErrores(camposDe(error))
@@ -68,41 +82,64 @@ function DatosPredio({ d }: { d: AjustesData }) {
 
   const campo = (nombre: string, etiqueta: string, valor: string, ayuda?: string, extra?: Partial<React.ComponentProps<'input'>>) => (
     <Campo id={nombre} etiqueta={etiqueta} ayuda={ayuda} error={errores[nombre]}>
-      <Input id={nombre} name={nombre} defaultValue={valor} autoComplete="off" aria-invalid={!!errores[nombre]} aria-describedby={descripcionDe(nombre)} {...extra} />
+      {/* Con `key`, al guardar se ve lo que de verdad quedó: el enlace limpio, el teléfono con su formato. */}
+      <Input key={valor} id={nombre} name={nombre} defaultValue={valor} autoComplete="off" aria-invalid={!!errores[nombre]} aria-describedby={descripcionDe(nombre)} {...extra} />
     </Campo>
   )
+
+  const telefono = (nombre: string, etiqueta: string, valor: string, ayuda?: string) =>
+    campo(nombre, etiqueta, fmtTelefono(valor.replace(/^502/, '')), ayuda, { type: 'tel', placeholder: '5512 3456' })
 
   return (
     <Panel titulo="Datos del predio" descripcion="Se muestran en el catálogo público.">
       <form noValidate onSubmit={enviar} onChange={limpiarAlEditar(setErrores)} className="flex flex-col gap-4">
         <ErrorFormulario mensaje={guardar.error && !Object.keys(camposDe(guardar.error)).length ? mensajeDeError(guardar.error) : null} />
         {campo('nombre', 'Nombre', d.nombre, undefined, { maxLength: 60 })}
+        {campo('horario', 'Horario', d.horario, 'Sale arriba, siempre a la vista.', { maxLength: 80, placeholder: 'Lunes a sábado, 8:00 a 18:00' })}
         {campo('direccion', 'Dirección', d.direccion, undefined, { maxLength: 120 })}
-        {campo('horario', 'Horario', d.horario, undefined, { maxLength: 80, placeholder: 'Lunes a sábado, 8:00 a 18:00' })}
-        {campo('whatsapp', 'WhatsApp', fmtTelefono(d.whatsapp.replace(/^502/, '')), 'Ahí llegan las preguntas del catálogo. Vacío: el botón no aparece.', {
-          type: 'tel',
-          placeholder: '5512 3456',
-        })}
         <div className="grid gap-4 sm:grid-cols-2">
-          {campo('tasa', 'Tasa anual para las cuotas (%)', String(Math.round(d.tasa * 10_000) / 100), 'La usa la calculadora del catálogo.', { inputMode: 'decimal' })}
-          <Campo id="tema" etiqueta="Diseño del catálogo">
-            <Opciones
-              id="tema"
-              name="tema"
-              defaultValue={d.tema}
-              opciones={[
-                { valor: 'noche', etiqueta: 'Noche' },
-                { valor: 'dia', etiqueta: 'Día' },
-              ]}
-            />
-          </Campo>
+          {campo('mapa', 'Punto en el mapa', d.mapa, 'En Google Maps o Waze: Compartir, Copiar enlace. Vacío: se busca la dirección.', { type: 'url', maxLength: 500 })}
+          {campo('correo', 'Correo', d.correo, 'Vacío: no se enseña.', { type: 'email', maxLength: 120 })}
         </div>
+        <Seccion titulo="WhatsApp">
+          {d.ejemplo &&
+            telefono('whatsappPrueba', 'Número de prueba', d.whatsappPrueba, 'Mientras los datos sean de muestra, todos los botones del catálogo escriben a este número y no al predio. Vacío: WhatsApp pregunta a quién.')}
+          {telefono('whatsapp', 'Para comprar', d.whatsapp, 'Ahí llegan las preguntas del catálogo. Vacío: los botones no aparecen.')}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {telefono('whatsappOtro', 'Otro para comprar', d.whatsappOtro)}
+            {telefono('whatsappCompra', 'Para venderles', d.whatsappCompra, 'Ahí llegan los carros que les ofrecen.')}
+          </div>
+        </Seccion>
+        <Seccion titulo="Redes" ayuda="Cada una sale al final de la página. Pega el enlace de la cuenta; las que dejes vacías no se enseñan.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {campo('tiktok', 'TikTok', d.tiktok, undefined, { maxLength: 80 })}
+            {campo('seguidores', 'Seguidores en TikTok', d.seguidores, 'Como lo dice TikTok: 109.5K.', { maxLength: 10 })}
+            {campo('facebook', 'Facebook', d.facebook, undefined, { maxLength: 200 })}
+            {campo('instagram', 'Instagram', d.instagram, undefined, { maxLength: 200 })}
+            {campo('youtube', 'YouTube', d.youtube, undefined, { maxLength: 200 })}
+          </div>
+        </Seccion>
+        <Seccion titulo="Ficha de cada carro">
+          <label className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" name="verPlaca" defaultChecked={d.verPlaca} className="mt-0.5 size-4 accent-acento" />
+            <span>
+              <span className="block font-medium">Enseñar la placa y el VIN</span>
+              <span className="block text-xs text-muted-foreground">Con ellos alguien puede falsificar los papeles de un carro. Sin marcar, solo los ve el equipo.</span>
+            </span>
+          </label>
+        </Seccion>
         <div className="flex items-center gap-3">
           <Button type="submit" className="h-9" disabled={guardar.isPending}>
             {guardar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
           {guardar.isSuccess && <p role="status" className="text-sm text-muted-foreground">Guardado. El catálogo tarda hasta un minuto en cambiar.</p>}
         </div>
+        <p className="border-t pt-3 text-xs text-muted-foreground">
+          {d.espacio.fotos === 0
+            ? 'Todavía no hay fotos guardadas.'
+            : `Hay ${fmtEntero(d.espacio.fotos)} ${d.espacio.fotos === 1 ? 'foto' : 'fotos'}${d.espacio.vueltas ? ` y ${d.espacio.vueltas} ${d.espacio.vueltas === 1 ? 'vuelta' : 'vueltas'}` : ''}, que ocupan ${fmtEntero(Math.ceil(d.espacio.bytes / 1_000_000))} MB.`}{' '}
+          Si el espacio gratis se acerca al límite, de los carros vendidos hace más de un mes solo se conserva la portada.
+        </p>
       </form>
     </Panel>
   )
@@ -205,7 +242,7 @@ function DialogoUsuario({ usuario, onCambio }: { usuario?: Usuario; onCambio: (a
         })}
         {usuario && !soyYo && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="activo" defaultChecked={usuario.activo} className="size-4 accent-brand-600" />
+            <input type="checkbox" name="activo" defaultChecked={usuario.activo} className="size-4 accent-acento" />
             Trabaja en el predio (si lo quitas, pierde el acceso al instante)
           </label>
         )}

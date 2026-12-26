@@ -19,6 +19,7 @@ import {
   MODALIDADES,
   TIPOS_GASTO,
   TRANSMISIONES,
+  USOS,
   type Carroceria,
   type Cliente,
   type Combustible,
@@ -27,10 +28,11 @@ import {
   type Modalidad,
   type TipoGasto,
   type Transmision,
+  type Uso,
   type Vehiculo,
 } from '@/api/tipos'
 import { SelectorCliente } from '@/components/clientes/clientes'
-import { validarVin } from '@/lib/validar'
+import { leerNumero, NUMEROS, validarVin, type Numero } from '@/lib/validar'
 import { Campo, ErrorFormulario } from '@/components/campo'
 import { descripcionDe, limpiarAlEditar, mensajeDeError, quitarError, texto, type Errores } from '@/lib/formulario'
 import { Button } from '@/components/ui/button'
@@ -51,7 +53,7 @@ import { cn } from '@/lib/utils'
 
 // ------------------------------------------------------------------ Piezas comunes
 
-const AREA =
+export const AREA =
   'w-full min-w-0 resize-y rounded-sm border border-input bg-card px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm'
 
 export function Monto({
@@ -225,7 +227,7 @@ function validarMonto(valor: string, errores: Errores, campo: string, permitirCe
 
 // ------------------------------------------------------------------ Vehículo y ficha técnica
 
-type DatosVehiculo = Pick<Vehiculo, 'marca' | 'modelo' | 'anio' | 'carroceria' | 'placa'> & { ficha: FichaTecnica }
+type DatosVehiculo = Pick<Vehiculo, 'marca' | 'modelo' | 'version' | 'anio' | 'carroceria' | 'placa'> & { ficha: FichaTecnica }
 
 /** Lee y valida los datos del vehículo (los mismos al comprar y al editar la ficha). */
 function leerVehiculo(fd: FormData, err: Errores, anioMax: number): DatosVehiculo {
@@ -234,21 +236,28 @@ function leerVehiculo(fd: FormData, err: Errores, anioMax: number): DatosVehicul
   const anio = Number(texto(fd, 'anio'))
   const carroceria = texto(fd, 'carroceria') as Carroceria
   const color = texto(fd, 'color')
-  const km = Number(texto(fd, 'kilometraje').replace(/[\s,.]/g, ''))
+  const escrito = texto(fd, 'kilometraje').replace(/[\s,.]/g, '')
+  const km = escrito ? Number(escrito) : null
   const vin = validarVin(texto(fd, 'vin'))
   const transmision = texto(fd, 'transmision') as Transmision
   if (!marca) err.marca = 'Escribe la marca.'
-  if (!modelo) err.modelo = 'Escribe el modelo.'
+  if (!modelo) err.modelo = 'Escribe la línea.'
   if (!Number.isInteger(anio) || anio < 1980 || anio > anioMax) err.anio = `Escribe un año entre 1980 y ${anioMax}.`
   if (!carroceria) err.carroceria = 'Elige el tipo de carrocería.'
   if (!transmision) err.transmision = 'Elige la caja.'
   if (!color) err.color = 'Escribe el color.'
-  if (!texto(fd, 'kilometraje') || !Number.isInteger(km) || km < 0 || km >= 2_000_000)
-    err.kilometraje = 'Escribe los kilómetros que marca el tablero.'
+  if (km !== null && (!Number.isInteger(km) || km < 0 || km >= 2_000_000)) err.kilometraje = 'Escribe los kilómetros que marca el tablero, o déjalo vacío.'
   if (!vin.ok) err.vin = vin.error
+  const numero = (campo: Numero) => {
+    const n = leerNumero(campo, texto(fd, campo))
+    if (n === undefined) err[campo] = `De 1 a ${NUMEROS[campo]}.`
+    return n ?? null
+  }
+  const uso = texto(fd, 'uso')
   return {
     marca,
     modelo,
+    version: texto(fd, 'version'),
     anio,
     carroceria,
     placa: texto(fd, 'placa'),
@@ -258,12 +267,19 @@ function leerVehiculo(fd: FormData, err: Errores, anioMax: number): DatosVehicul
       kilometraje: km,
       vin: vin.ok ? vin.valor : '',
       transmision,
+      cuatroPorCuatro: fd.get('cuatroPorCuatro') === 'on',
       motor: texto(fd, 'motor'),
+      cilindros: numero('cilindros'),
+      puertas: numero('puertas'),
+      asientos: numero('asientos'),
+      uso: uso === SIN_USO ? '' : (uso as Uso),
       numeroMotor: texto(fd, 'numeroMotor'),
-      descripcion: texto(fd, 'descripcion'),
     },
   }
 }
+
+/** El selector no admite una opción vacía. */
+const SIN_USO = 'sin'
 
 function CamposVehiculo({ id, errores, inicial }: { id: string; errores: Errores; inicial?: DatosVehiculo }) {
   const campo = (nombre: string, extra?: Partial<React.ComponentProps<'input'>>) => (
@@ -276,6 +292,11 @@ function CamposVehiculo({ id, errores, inicial }: { id: string; errores: Errores
       {...extra}
     />
   )
+  const numero = (nombre: Numero, etiqueta: string) => (
+    <Campo id={`${id}-${nombre}`} etiqueta={etiqueta} error={errores[nombre]}>
+      {campo(nombre, { inputMode: 'numeric', maxLength: 2, defaultValue: inicial?.ficha[nombre] ?? undefined })}
+    </Campo>
+  )
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Campo id={`${id}-marca`} etiqueta="Marca" error={errores.marca}>
@@ -286,8 +307,11 @@ function CamposVehiculo({ id, errores, inicial }: { id: string; errores: Errores
           ))}
         </datalist>
       </Campo>
-      <Campo id={`${id}-modelo`} etiqueta="Modelo" error={errores.modelo}>
+      <Campo id={`${id}-modelo`} etiqueta="Línea" error={errores.modelo} ayuda="Corolla, Hilux, CR-V.">
         {campo('modelo', { defaultValue: inicial?.modelo })}
+      </Campo>
+      <Campo id={`${id}-version`} etiqueta="Versión" opcional ayuda="LE, TRD, EX. Sale junto al nombre.">
+        {campo('version', { maxLength: 30, defaultValue: inicial?.version })}
       </Campo>
       <Campo id={`${id}-anio`} etiqueta="Año" error={errores.anio}>
         {campo('anio', { inputMode: 'numeric', defaultValue: inicial?.anio })}
@@ -327,21 +351,38 @@ function CamposVehiculo({ id, errores, inicial }: { id: string; errores: Errores
           opciones={TRANSMISIONES.map((t) => ({ valor: t, etiqueta: t }))}
           error={errores.transmision}
         />
+        <label className="mt-1 flex items-center gap-2 text-sm">
+          <input type="checkbox" name="cuatroPorCuatro" defaultChecked={inicial?.ficha.cuatroPorCuatro} className="size-4 accent-acento" />
+          Es 4x4
+        </label>
       </Campo>
       <Campo id={`${id}-motor`} etiqueta="Motor" opcional ayuda="Como lo busca la gente: 2.8, 1.5 turbo.">
         {campo('motor', { maxLength: 24, defaultValue: inicial?.ficha.motor })}
       </Campo>
-      <Campo id={`${id}-kilometraje`} etiqueta="Kilometraje actual" error={errores.kilometraje}>
+      <Campo id={`${id}-kilometraje`} etiqueta="Kilometraje" opcional error={errores.kilometraje} ayuda="Déjalo vacío si el tablero no es confiable.">
         <div className="relative">
           {campo('kilometraje', {
             inputMode: 'numeric',
             className: 'pr-10',
-            defaultValue: inicial ? fmtEntero(inicial.ficha.kilometraje) : undefined,
+            defaultValue: inicial?.ficha.kilometraje != null ? fmtEntero(inicial.ficha.kilometraje) : undefined,
           })}
           <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted-foreground">
             km
           </span>
         </div>
+      </Campo>
+      <div className="grid grid-cols-3 gap-3 sm:col-span-2 sm:gap-4">
+        {numero('cilindros', 'Cilindros')}
+        {numero('puertas', 'Puertas')}
+        {numero('asientos', 'Asientos')}
+      </div>
+      <Campo id={`${id}-uso`} etiqueta="Uso" opcional ayuda="Como dice la tarjeta de circulación.">
+        <Opciones
+          id={`${id}-uso`}
+          name="uso"
+          defaultValue={inicial?.ficha.uso || SIN_USO}
+          opciones={[{ valor: SIN_USO, etiqueta: 'Sin registrar' }, ...USOS.map((u) => ({ valor: u, etiqueta: u }))]}
+        />
       </Campo>
       <Campo id={`${id}-placa`} etiqueta="Placa" opcional>
         {campo('placa', { className: 'uppercase', defaultValue: inicial?.placa })}
@@ -358,23 +399,6 @@ function CamposVehiculo({ id, errores, inicial }: { id: string; errores: Errores
       <Campo id={`${id}-numeroMotor`} etiqueta="Número de motor" opcional ayuda="Grabado en el bloque del motor.">
         {campo('numeroMotor', { className: 'uppercase', maxLength: 24, defaultValue: inicial?.ficha.numeroMotor })}
       </Campo>
-      <Campo
-        id={`${id}-descripcion`}
-        etiqueta="Descripción para el catálogo"
-        opcional
-        ayuda="Lo que verá el público: extras, estado, segunda llave."
-        className="sm:col-span-2"
-      >
-        <textarea
-          id={`${id}-descripcion`}
-          name="descripcion"
-          rows={2}
-          maxLength={600}
-          defaultValue={inicial?.ficha.descripcion}
-          aria-describedby={descripcionDe(`${id}-descripcion`)}
-          className={AREA}
-        />
-      </Campo>
     </div>
   )
 }
@@ -390,7 +414,7 @@ function ElegirModalidad({ valor, onCambio }: { valor: Modalidad; onCambio: (m: 
             key={m.valor}
             className={cn(
               'flex cursor-pointer items-start gap-2.5 rounded-sm border bg-card px-3 py-2.5 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
-              valor === m.valor ? 'border-brand-600 bg-brand-50' : 'hover:border-neutral-400',
+              valor === m.valor ? 'border-acento bg-accent' : 'hover:border-neutral-400',
             )}
           >
             <input
@@ -399,7 +423,7 @@ function ElegirModalidad({ valor, onCambio }: { valor: Modalidad; onCambio: (m: 
               value={m.valor}
               checked={valor === m.valor}
               onChange={() => onCambio(m.valor)}
-              className="mt-0.5 accent-brand-600"
+              className="mt-0.5 accent-acento"
             />
             <span className="text-sm">
               <span className="block font-medium">{m.etiqueta}</span>
@@ -414,10 +438,13 @@ function ElegirModalidad({ valor, onCambio }: { valor: Modalidad; onCambio: (m: 
   )
 }
 
-function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Seccion({ titulo, ayuda, children }: { titulo: string; ayuda?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border-t pt-4 first:border-t-0 first:pt-0">
-      <h3 className="text-sm font-semibold">{titulo}</h3>
+      <div>
+        <h3 className="text-sm font-semibold">{titulo}</h3>
+        {ayuda && <p className="mt-0.5 text-xs text-muted-foreground">{ayuda}</p>}
+      </div>
       {children}
     </section>
   )
@@ -480,7 +507,7 @@ export function DialogoCompra({
         onCambio(v)
       }}
       titulo="Registrar ingreso"
-      descripcion="Agrega un vehículo al inventario con su ficha técnica. Los gastos de preparación se registran después, en su detalle."
+      descripcion="Agrega un vehículo al inventario con su ficha técnica. Las fotos, lo que se enseña en el catálogo y los gastos se agregan después, en su detalle."
       ancho="sm:max-w-2xl"
     >
       <form noValidate onSubmit={enviar} onChange={limpiarAlEditar(setErrores)} className="flex flex-col gap-4">
@@ -558,7 +585,7 @@ export function DialogoFicha({
       abierto={abierto}
       onCambio={onCambio}
       titulo="Editar ficha técnica"
-      descripcion="Actualiza el kilometraje o corrige los datos del vehículo."
+      descripcion="Corrige los datos del vehículo. Lo que ve el público se cambia en «En el catálogo»."
       ancho="sm:max-w-2xl"
     >
       <form noValidate onSubmit={enviar} onChange={limpiarAlEditar(setErrores)} className="flex flex-col gap-4">

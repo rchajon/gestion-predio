@@ -23,7 +23,7 @@ interface BarListProps {
  * Ranking corto con barras en HTML (pocas filas, no necesita canvas).
  * Los valores están en texto: la barra es solo apoyo visual.
  */
-export const BarList = memo(function BarList({ items, maximo, className, tono = 'bg-brand-600' }: BarListProps) {
+export const BarList = memo(function BarList({ items, maximo, className, tono = 'bg-series-1' }: BarListProps) {
   const max = maximo ?? Math.max(...items.map((i) => i.valor), 0)
   return (
     <ul className={cn('flex flex-col gap-3', className)}>
@@ -34,9 +34,9 @@ export const BarList = memo(function BarList({ items, maximo, className, tono = 
             {item.texto}
             {item.secundario && <span className="ml-2 font-normal text-subtle-foreground">{item.secundario}</span>}
           </span>
-          <span aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-xs bg-muted">
+          <span aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted">
             <span
-              className={cn('block h-full rounded-xs', tono)}
+              className={cn('block h-full rounded-full', tono)}
               style={{ width: `${max > 0 ? Math.max(0, (item.valor / max) * 100) : 0}%` }}
             />
           </span>

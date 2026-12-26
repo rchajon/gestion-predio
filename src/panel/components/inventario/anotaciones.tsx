@@ -144,7 +144,7 @@ function FilaNota({ vehiculoId, nota, ultima }: { vehiculoId: string; nota: Nota
   return (
     <li className="relative grid grid-cols-[12px_minmax(0,1fr)] gap-x-3 pb-5 last:pb-0">
       {/* Línea de tiempo: punto y trazo hasta la siguiente nota */}
-      <span aria-hidden className="mt-1.5 size-2.5 rounded-full border-2 border-brand-600 bg-card" />
+      <span aria-hidden className="mt-1.5 size-2.5 rounded-full border-2 border-acento bg-card" />
       {!ultima && <span aria-hidden className="absolute top-5 bottom-0 left-[5px] w-px bg-border" />}
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">

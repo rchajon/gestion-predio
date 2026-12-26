@@ -52,7 +52,7 @@ function Resumen() {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Resumen</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Resumen</h1>
           <p className="mt-1 min-h-5 text-sm text-muted-foreground">
             {data && `${fmtFecha(data.periodo.desde)} al ${fmtFecha(data.periodo.hasta)}`}
           </p>
@@ -105,15 +105,15 @@ function Ganancia({ data }: { data: ResumenData }) {
     void tema // token() lee el tema activo: sin esta dependencia el canvas no se repinta
     const d = new Date(periodo.desde)
     const inicioPeriodo = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
-    const etiquetas = token('color-brand-100')
-    const reticula = token('color-brand-600')
+    const etiquetas = token('color-niebla')
+    const reticula = 'rgba(244, 247, 252, 0.13)'
     return {
       ...base(),
       grid: { left: 8, right: 8, top: 12, bottom: 4, containLabel: true },
       tooltip: {
         ...base().tooltip,
         trigger: 'axis',
-        axisPointer: { type: 'shadow', shadowStyle: { color: token('color-brand-600') } },
+        axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(244, 247, 252, 0.09)' } },
         formatter: (ps: { dataIndex: number }[]) => {
           const m = meses[ps[0].dataIndex]
           return `<strong>${fmtMesLargo(m.mes)}</strong><br/>Ganancia: ${fmtQ(m.ganancia)}<br/>${fmtEntero(m.vendidos)} autos vendidos`
@@ -137,9 +137,9 @@ function Ganancia({ data }: { data: ResumenData }) {
           type: 'bar',
           data: meses.map((m) => ({
             value: m.ganancia,
-            itemStyle: { color: token(m.mes >= inicioPeriodo ? 'color-white' : 'color-brand-400') },
+            itemStyle: { color: m.mes >= inicioPeriodo ? token('color-brasa') : 'rgba(219, 229, 242, 0.42)' },
           })),
-          itemStyle: { borderRadius: [2, 2, 0, 0] },
+          itemStyle: { borderRadius: [5, 5, 0, 0] },
           barMaxWidth: 40,
         },
       ],
@@ -151,17 +151,17 @@ function Ganancia({ data }: { data: ResumenData }) {
   return (
     <section
       aria-labelledby="titulo-ganancia"
-      className="grid gap-8 rounded-lg bg-brand-700 p-5 text-white lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-10 lg:p-6"
+      className="grid gap-8 tarde rounded-xl p-5 text-claro lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-10 lg:p-6"
     >
       <div className="flex flex-col">
-        <h2 id="titulo-ganancia" className="text-base font-medium text-brand-100">
+        <h2 id="titulo-ganancia" className="text-base text-niebla">
           {TITULO_GANANCIA[periodo.rango]}
         </h2>
-        <p className={cn('mt-2 text-[2.5rem] leading-tight font-semibold sm:text-hero', actual.ganancia < 0 && 'text-bad-onbrand')}>
+        <p className={cn('ancha mt-2 text-[clamp(1.9rem,10vw,3rem)] leading-tight font-extralight whitespace-nowrap lg:text-[2.9rem]', actual.ganancia < 0 && 'text-bad-onbrand')}>
           {fmtQ(actual.ganancia)}
         </p>
         {cambio !== null && (sube || baja) && (
-          <p className="mt-3 flex items-center gap-1 text-sm text-brand-50">
+          <p className="mt-3 flex items-center gap-1 text-sm">
             <Flecha className="size-4 shrink-0" aria-hidden />
             {Math.abs(cambio) >= 3 ? 'Más de 300 %' : fmtPct(Math.abs(cambio))} {periodo.comparacion}
           </p>
@@ -169,21 +169,21 @@ function Ganancia({ data }: { data: ResumenData }) {
 
         <dl className="mt-8 text-sm lg:mt-auto">
           <div className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt className="text-brand-100">Vendiste</dt>
+            <dt className="text-niebla">Vendiste</dt>
             <dd className="font-semibold">{fmtQ(actual.ventas)}</dd>
           </div>
           <div className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt className="text-brand-100">Te costaron esos autos</dt>
+            <dt className="text-niebla">Te costaron esos autos</dt>
             <dd className="font-semibold">− {fmtQ(actual.costoVendidos)}</dd>
           </div>
-          <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-brand-400 pt-2.5">
+          <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-claro/25 pt-2.5">
             <dt className="font-medium">Ganancia</dt>
-            <dd className="text-lg font-semibold">{fmtQ(actual.ganancia)}</dd>
+            <dd className="ancha text-lg font-normal">{fmtQ(actual.ganancia)}</dd>
           </div>
         </dl>
       </div>
       <div className="min-w-0">
-        <p className="text-sm text-brand-100">Ganancia por mes</p>
+        <p className="text-sm text-niebla">Ganancia por mes</p>
         <EChart option={opcion} label={resumenGrafico} className="h-[260px]" />
       </div>
     </section>
@@ -289,7 +289,7 @@ function Leyenda({ items }: { items: [string, string][] }) {
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {items.map(([color, texto]) => (
         <span key={texto} className="inline-flex items-center gap-1.5">
-          <span aria-hidden className={cn('size-2.5 rounded-xs', color)} />
+          <span aria-hidden className={cn('size-2.5 rounded-full', color)} />
           {texto}
         </span>
       ))}
@@ -311,23 +311,23 @@ function EnQueSeGasta({ data }: { data: ResumenData }) {
         <SinDatos>No hay gastos en este período.</SinDatos>
       ) : (
         <>
-          <div aria-hidden className="flex h-3 overflow-hidden rounded-xs bg-series-2">
+          <div aria-hidden className="flex h-3 overflow-hidden rounded-full bg-series-2">
             <span className="h-full bg-series-1" style={{ width: `${(compra / total) * 100}%` }} />
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-3">
             <div>
               <dt className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span aria-hidden className="size-2.5 rounded-xs bg-series-1" />
+                <span aria-hidden className="size-2.5 rounded-full bg-series-1" />
                 Compra de autos
               </dt>
-              <dd className="mt-1 text-xl font-semibold">{fmtQCorto(compra)}</dd>
+              <dd className="ancha mt-1 text-xl font-light">{fmtQCorto(compra)}</dd>
             </div>
             <div>
               <dt className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span aria-hidden className="size-2.5 rounded-xs bg-series-2" />
+                <span aria-hidden className="size-2.5 rounded-full bg-series-2" />
                 Otros gastos
               </dt>
-              <dd className="mt-1 text-xl font-semibold">{fmtQCorto(totalOtros)}</dd>
+              <dd className="ancha mt-1 text-xl font-light">{fmtQCorto(totalOtros)}</dd>
             </div>
           </dl>
           {otros.length > 0 && (
@@ -375,8 +375,8 @@ function FilaAuto({
             <span className="truncate text-sm text-foreground">{nombre}</span>
             <span className={cn('text-sm font-semibold whitespace-nowrap', tonoValor)}>{valor}</span>
           </span>
-          <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-xs bg-muted">
-            <span className={cn('block h-full rounded-xs', tono)} style={{ width: `${Math.max(2, barra * 100)}%` }} />
+          <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
+            <span className={cn('block h-full rounded-full', tono)} style={{ width: `${Math.max(2, barra * 100)}%` }} />
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
@@ -402,7 +402,7 @@ function ListaVendidos({ titulo, filas, maximo }: { titulo: string; filas: FilaV
               nombre={f.nombre}
               valor={f.ganancia < 0 ? `−${fmtQ(-f.ganancia)}` : fmtQ(f.ganancia)}
               barra={maximo ? Math.abs(f.ganancia) / maximo : 0}
-              tono={f.ganancia < 0 ? 'bg-bad-fill' : 'bg-brand-600 dark:bg-brand-400'}
+              tono={f.ganancia < 0 ? 'bg-bad-fill' : 'bg-series-1'}
               tonoValor={f.ganancia < 0 ? 'text-bad-text' : undefined}
             />
           ))}
@@ -443,7 +443,7 @@ function AutosAtrasados({ data }: { data: ResumenData }) {
           <Link
             to="/inventario"
             search={{ fase: 'predio', orden: 'dias' }}
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="text-sm font-medium text-acento underline-offset-4 hover:underline"
           >
             Ver todos
           </Link>
@@ -457,11 +457,11 @@ function AutosAtrasados({ data }: { data: ResumenData }) {
           <dl className="mb-3 grid grid-cols-2 gap-3 border-b pb-3">
             <div>
               <dt className="text-xs text-muted-foreground">Autos</dt>
-              <dd className="mt-1 text-xl font-semibold text-bad-text">{fmtEntero(atrasados.unidades)}</dd>
+              <dd className="mt-1 ancha text-xl font-light text-bad-text">{fmtEntero(atrasados.unidades)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Dinero detenido</dt>
-              <dd className="mt-1 text-xl font-semibold">{fmtQCorto(atrasados.invertido)}</dd>
+              <dd className="ancha mt-1 text-xl font-light">{fmtQCorto(atrasados.invertido)}</dd>
             </div>
           </dl>
           <ul>

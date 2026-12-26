@@ -1,5 +1,5 @@
-/** Prepara una foto antes de subirla: una de celular pesa 5 MB y así queda en unos 150 kB. */
-const LADO_MAX = 1200
+/** Prepara una foto antes de subirla: una de celular pesa 5 MB y así queda en unos 200 kB. */
+const LADO_MAX = 1440
 const TAMANO_MAX = 25 * 1024 * 1024
 
 export async function reducirFoto(archivo: File): Promise<Blob> {

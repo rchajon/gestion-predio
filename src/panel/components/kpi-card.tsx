@@ -18,9 +18,8 @@ interface KpiCardProps {
 }
 
 /**
- * Tarjeta KPI del sistema "Libro Mayor Suizo".
- * En alerta, el borde izquierdo pasa a 2 px del color semántico
- * y se añade un texto corto: nunca se depende solo del color.
+ * Un número del período.
+ * Con alerta se le marca el borde izquierdo y se le añade un texto corto: nunca depende solo del color.
  */
 export const KpiCard = memo(function KpiCard({ etiqueta, valor, comparar, detalle, alerta }: KpiCardProps) {
   const delta = comparar ? variacion(comparar.actual, comparar.anterior) : null
@@ -37,13 +36,13 @@ export const KpiCard = memo(function KpiCard({ etiqueta, valor, comparar, detall
         <span
           aria-hidden
           className={cn(
-            'absolute -top-px -bottom-px -left-px w-0.5 rounded-l-lg',
+            'absolute top-4 bottom-4 left-0 w-[3px] rounded-r-full',
             alerta.nivel === 'bad' ? 'bg-bad-text' : 'bg-warn-text',
           )}
         />
       )}
       <h3 className="text-sm text-muted-foreground">{etiqueta}</h3>
-      <p className="mt-1.5 text-kpi-sm font-semibold text-foreground lg:text-kpi">{valor}</p>
+      <p className="ancha mt-1.5 text-[clamp(1rem,5vw,1.25rem)] leading-8 font-light whitespace-nowrap text-foreground sm:text-kpi-sm lg:text-kpi">{valor}</p>
 
       <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {delta !== null && (

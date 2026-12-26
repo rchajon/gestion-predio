@@ -4,6 +4,7 @@ import { ErrorApi } from './cliente'
 import * as api from './endpoints'
 import type { AjustesInput, ClienteInput, CompraInput, FichaInput, GastoInput, Sesion, UsuarioInput, VentaInput } from './endpoints'
 import { reducirFoto } from './fotos'
+import { urlFoto, type Publicacion } from './tipos'
 
 // ------------------------------------------------------------------ Sesión
 
@@ -87,6 +88,7 @@ function useRegistro<V, R>(fn: (v: V) => Promise<R>) {
 
 export const useRegistrarCompra = () => useRegistro((i: CompraInput) => api.registrarCompra(i))
 export const useActualizarFicha = (id: string) => useRegistro((i: FichaInput) => api.actualizarFicha(id, i))
+export const useGuardarPublicacion = (id: string) => useRegistro((i: Publicacion) => api.guardarPublicacion(id, i))
 export const usePonerALaVenta = (id: string) => useRegistro((i: { fecha: number; precioPedido: number }) => api.ponerALaVenta(id, i))
 export const useRegresarAPreparacion = (id: string) => useRegistro(() => api.regresarAPreparacion(id))
 export const useGuardarVenta = (id: string) =>
@@ -101,24 +103,52 @@ export const useEliminarNota = (id: string) => useRegistro((notaId: string) => a
 
 // ------------------------------------------------------------------ Fotos del vehículo
 
-/** Sube varias fotos, una tras otra. Si una falla, las anteriores ya quedaron guardadas. */
-export const useSubirFotos = (id: string, onAvance: (subidas: number) => void) => {
+const noche = () => import('@/noche')
+
+/**
+ * Sube varias fotos, una tras otra. Si una falla, las anteriores ya quedaron guardadas.
+ * Si el carro no tenía fotos, la primera es la portada y además se pasa a anochecer.
+ */
+export const useSubirFotos = (id: string, sinFotos: boolean, onAvance: (subidas: number) => void) => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (archivos: File[]) => {
       let subidas = 0
+      let aviso = ''
       try {
         for (const archivo of archivos) {
-          await api.subirFoto(id, await reducirFoto(archivo))
+          const foto = await api.subirFoto(id, await reducirFoto(archivo))
+          if (sinFotos && subidas === 0)
+            await noche()
+              .then(async (n) => api.subirNoche(foto, await n.anochecerFoto(archivo)))
+              .catch((e: unknown) => {
+                aviso = `La portada quedó de día. ${e instanceof Error ? e.message : ''}`
+              })
           onAvance(++subidas)
         }
       } finally {
         if (subidas) await api.publicar().catch(() => {})
       }
+      return aviso
     },
     onSettled: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'vehiculo' || q.queryKey[0] === 'inventario' }),
   })
 }
+/** Pasa a anochecer una foto que ya estaba guardada. */
+export const usePasarANoche = () =>
+  useRegistro(async (foto: string) => {
+    const original = await fetch(urlFoto(foto))
+    if (!original.ok) throw new Error('No se pudo leer la foto. Revisa tu internet y vuelve a intentarlo.')
+    await api.subirNoche(foto, await (await noche()).anochecerFoto(await original.blob()))
+    return api.publicar()
+  })
+export const useQuitarNoche = () => useRegistro((foto: string) => api.quitarNoche(foto))
+export const useSubirVuelta = (id: string) =>
+  useRegistro(async (par: Blob) => {
+    await api.subirVuelta(id, par)
+    return api.publicar()
+  })
+export const useQuitarVuelta = (id: string) => useRegistro(() => api.quitarVuelta(id))
 export const useQuitarFoto = (id: string) => useRegistro((foto: string) => api.quitarFoto(id, foto))
 export const useUsarDePortada = (id: string) => useRegistro((foto: string) => api.usarDePortada(id, foto))
 

@@ -2,27 +2,15 @@ import { useSyncExternalStore } from 'react'
 import { limpiarTokens } from '@/components/charts/chart-theme'
 
 /**
- * Tema claro/oscuro. La clase `dark` en <html> activa los tokens de src/index.css.
- * La elección se guarda en localStorage; sin elección se sigue al sistema operativo.
- * panel/index.html aplica el tema antes del primer pintado: mantener la misma clave.
+ * De noche o de día. El panel abre de noche, como el catálogo; quien lo use al sol lo pasa a claro
+ * y se recuerda en ese navegador. La clase `dark` en <html> activa los colores (index.css),
+ * y panel/index.html la quita antes de pintar: mantener la misma clave.
  */
 export type Tema = 'claro' | 'oscuro'
 
 const CLAVE = 'panel-tema'
 const raiz = document.documentElement
 const oyentes = new Set<() => void>()
-
-function guardado(): Tema | null {
-  try {
-    const v = localStorage.getItem(CLAVE)
-    return v === 'claro' || v === 'oscuro' ? v : null
-  } catch {
-    return null
-  }
-}
-
-const consulta = window.matchMedia('(prefers-color-scheme: dark)')
-const delSistema = (): Tema => (consulta.matches ? 'oscuro' : 'claro')
 
 let actual: Tema = raiz.classList.contains('dark') ? 'oscuro' : 'claro'
 
@@ -43,11 +31,6 @@ export function alternarTema() {
   }
   aplicar(siguiente)
 }
-
-// Sin elección guardada, seguir los cambios del sistema.
-consulta.addEventListener('change', () => {
-  if (!guardado()) aplicar(delSistema())
-})
 
 // El reporte mensual se imprime siempre en claro, esté el tema que esté.
 window.addEventListener('beforeprint', () => raiz.classList.remove('dark'))

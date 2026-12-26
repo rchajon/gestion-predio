@@ -1,9 +1,10 @@
 /**
  * Lo que las pantallas le piden a la API: totales ya calculados y listas paginadas.
- * Las reglas y las cuentas viven en la base de datos (base/002_funciones.sql).
+ * Las reglas y las cuentas viven en la base de datos (base/funciones.sql).
  */
 
 import type { FaseReporte, Filtros, FiltrosClientes, FiltrosInventario } from '@/lib/filtros'
+import type { Hoja } from '@/lib/hojas'
 import type { DatosCliente } from '@/lib/validar'
 import { ErrorApi, llamar } from './cliente'
 import {
@@ -15,9 +16,11 @@ import {
   type Fase,
   type FichaTecnica,
   type FormaPago,
+  type Foto,
   type Gasto,
   type Modalidad,
   type Nota,
+  type Publicacion,
   type Rol,
   type TipoGasto,
   type Usuario,
@@ -130,7 +133,9 @@ export interface InventarioData {
 
 /** Detalle: el vehículo con todo lo que se ha registrado sobre él. */
 export interface DetalleVehiculo extends Vehiculo {
-  fotos: string[]
+  fotos: Foto[]
+  /** Archivo de la vuelta al carro, si tiene (ver src/vuelta.ts) */
+  vuelta: string | null
   notas: Nota[]
   comprador: Cliente | null
   /** Solo dueño */
@@ -147,6 +152,7 @@ export const getVehiculo = (id: string) => llamar<DetalleVehiculo | null>('vehic
 export interface FichaInput {
   marca: string
   modelo: string
+  version: string
   anio: number
   carroceria: Carroceria
   placa: string
@@ -195,11 +201,19 @@ export function agregarNota(id: string, texto: string, foto: Blob | null) {
 }
 export const eliminarNota = (id: string, notaId: string) => llamar('eliminar_nota', { id, notaId })
 
-export const subirFoto = (id: string, foto: Blob) => llamar(`subir-foto/${id}`, foto)
+/** Responde con el id de la foto nueva. */
+export const subirFoto = async (id: string, foto: Blob) => (await llamar<{ id: string }>(`subir-foto/${id}`, foto)).id
 export const quitarFoto = (id: string, foto: string) => llamar('quitar_foto', { id, foto })
 export const usarDePortada = (id: string, foto: string) => llamar('portada', { id, foto })
 /** Actualiza el catálogo público. Se pide una sola vez al terminar de subir fotos. */
 export const publicar = () => llamar('publicar')
+
+/** `par`: la foto de anochecer en sus dos tamaños (ver src/par.ts). La original se queda guardada. */
+export const subirNoche = (foto: string, par: Blob) => llamar(`subir-noche/${foto}`, par)
+export const quitarNoche = (foto: string) => llamar('quitar_noche', { foto })
+export const subirVuelta = (id: string, par: Blob) => llamar(`subir-vuelta/${id}`, par)
+export const quitarVuelta = (id: string) => llamar('quitar_vuelta', { id })
+export const guardarPublicacion = (id: string, i: Publicacion) => llamar('guardar_publicacion', { id, ...i })
 
 // ------------------------------------------------------------------ Reporte de inventario
 
@@ -239,7 +253,7 @@ interface FilaCruda extends Omit<FilaReporteInventario, 'detalle' | 'ganancia'> 
   fase: Fase
   placa: string
   color: string
-  kilometraje: number
+  kilometraje: number | null
 }
 
 function sumar(filas: FilaCruda[]): SumaInventario {
@@ -281,7 +295,7 @@ export async function getReporteInventario(fase: FaseReporte): Promise<ReporteIn
         filas: grupo.map((x) => ({
           id: x.id,
           nombre: x.nombre,
-          detalle: [x.placa || 'Sin placa', x.color, `${x.kilometraje.toLocaleString('es-GT')} km`].join(', '),
+          detalle: [x.placa || 'Sin placa', x.color, ...(x.kilometraje === null ? [] : [`${x.kilometraje.toLocaleString('es-GT')} km`])].join(', '),
           modalidad: x.modalidad,
           dias: x.dias,
           costo: x.costo,
@@ -381,14 +395,33 @@ export const guardarCliente = (id: string | null, i: ClienteInput) => llamar<Cli
 export interface AjustesInput {
   nombre: string
   direccion: string
+  /** Su punto en Google Maps o Waze; vacío: se busca la dirección */
+  mapa: string
   horario: string
+  correo: string
+  /** Con código de país: 502XXXXXXXX. Ahí llegan las preguntas del catálogo */
   whatsapp: string
-  /** Fracción anual para la calculadora de cuotas: 0.16 es 16 % */
-  tasa: number
-  tema: 'noche' | 'dia'
+  whatsappOtro: string
+  /** A dónde escribe quien le quiere vender su carro al predio */
+  whatsappCompra: string
+  /** Nombre de la cuenta, sin @ */
+  tiktok: string
+  /** Como lo dice TikTok: 109.5K */
+  seguidores: string
+  /** Las otras redes: el enlace de la cuenta o su nombre. Se guarda la dirección completa */
+  facebook: string
+  instagram: string
+  youtube: string
+  /** El catálogo enseña la placa y el VIN */
+  verPlaca: boolean
+  /** Con datos de muestra, a quién le escriben los botones de WhatsApp. Vacío: WhatsApp pregunta */
+  whatsappPrueba: string
 }
 export interface AjustesData extends AjustesInput {
   equipo: Usuario[]
+  /** Datos de muestra: los botones de WhatsApp no le escriben al predio */
+  ejemplo: boolean
+  espacio: { fotos: number; vueltas: number; bytes: number }
 }
 export interface UsuarioInput {
   id?: number
@@ -405,3 +438,6 @@ export const guardarAjustes = (i: AjustesInput) => llamar('guardar_ajustes', i)
 export const guardarUsuario = (i: UsuarioInput) => llamar('guardar_usuario', i)
 /** Quienes pueden aparecer como vendedores en una venta. */
 export const getVendedores = () => llamar<{ id: number; nombre: string }[]>('vendedores')
+
+/** `repetidos`: los clientes que ya estaban y no se tocaron. */
+export const importar = (tipo: 'carros' | 'clientes', hoja: Hoja) => llamar<{ nuevos: number; repetidos?: number }>('importar', { tipo, hoja })

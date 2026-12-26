@@ -21,14 +21,11 @@
     "importar": "node scripts/importar.ts",
     "ejemplo": "node scripts/ejemplo.ts",
     "respaldar": "node scripts/respaldar.ts",
-    "restaurar": "node scripts/restaurar.ts"
+    "restaurar": "node scripts/restaurar.ts",
+    "fotos": "node scripts/fotos.ts",
+    "suelta": "node scripts/suelta.ts"
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/knewave": "^5.3.1",
     "@neondatabase/serverless": "^1.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.107.1",
@@ -37,6 +34,7 @@
     "cn": "^0.5.2",
     "echarts": "^6.1.0",
     "lucide-react": "^1.72.0",
+    "onnxruntime-web": "^1.31.1",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

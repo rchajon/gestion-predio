@@ -123,17 +123,19 @@ select v.*,
   left join lateral (select sum(monto) as total from app.gastos where vehiculo_id = v.id and not anulado) g on true;
 
 create or replace function app.nombre(v app.v_autos) returns text language sql immutable as
-  $$ select v.marca || ' ' || v.modelo || ' ' || v.anio $$;
+  $$ select v.marca || ' ' || v.modelo || case when v.version <> '' then ' ' || v.version else '' end || ' ' || v.anio $$;
 
 /* La forma en que las pantallas reciben un carro. A un vendedor no le llegan costos, gastos ni ganancia. */
 create or replace function app.como_json(v app.v_autos, p_costos boolean) returns jsonb language sql stable as $$
   select jsonb_build_object(
-    'id', app.vid(v.id), 'marca', v.marca, 'modelo', v.modelo, 'anio', v.anio, 'carroceria', v.carroceria, 'placa', v.placa,
+    'id', app.vid(v.id), 'marca', v.marca, 'modelo', v.modelo, 'version', v.version, 'anio', v.anio, 'carroceria', v.carroceria, 'placa', v.placa,
     'modalidad', v.modalidad, 'fechaCompra', app.ms(v.fecha_compra), 'fechaDisponible', app.ms(v.fecha_disponible),
     'precioPedido', v.precio_pedido, 'fase', v.fase, 'dias', v.dias,
-    'portada', (select f.id from app.fotos f where f.vehiculo_id = v.id order by f.orden, f.creado limit 1),
-    'ficha', jsonb_build_object('color', v.color, 'combustible', v.combustible, 'transmision', v.transmision, 'motor', v.motor,
-      'kilometraje', v.kilometraje, 'vin', v.vin, 'numeroMotor', v.numero_motor, 'descripcion', v.descripcion),
+    'portada', (select coalesce(f.noche, f.id) from app.fotos f where f.vehiculo_id = v.id order by f.orden, f.creado limit 1),
+    'ficha', jsonb_build_object('color', v.color, 'combustible', v.combustible, 'transmision', v.transmision, 'cuatroPorCuatro', v.cuatro_x_cuatro, 'motor', v.motor,
+      'cilindros', v.cilindros, 'puertas', v.puertas, 'asientos', v.asientos, 'uso', v.uso, 'kilometraje', v.kilometraje, 'vin', v.vin, 'numeroMotor', v.numero_motor),
+    'publicacion', jsonb_build_object('revision', v.revision, 'equipo', v.equipo, 'inactivo', v.inactivo, 'soloEfectivo', v.solo_efectivo, 'tiktok', v.tiktok,
+      'destacado', v.destacado, 'descripcion', v.descripcion),
     'venta', case when v.venta_id is not null then jsonb_build_object('fecha', app.ms(v.venta_fecha), 'precio', v.venta_precio,
       'vendedor', v.vendedor, 'vendedorId', v.vendedor_id, 'formaPago', v.forma_pago, 'compradorId', app.cid(v.comprador_id)) end)
   || case when p_costos then jsonb_build_object('precioCompra', v.precio_compra, 'totalGastos', v.total_gastos, 'costoTotal', v.costo_total,
@@ -298,7 +300,7 @@ begin
   if u.rol <> 'dueno' and o in ('costo', 'ganancia') then o := 'reciente'; end if;
   with base as materialized (
     select v as a from v_autos v
-     where normal(concat_ws(' ', v.marca, v.modelo, v.anio, v.placa, vid(v.id), v.vin, v.color)) like all (t)
+     where normal(concat_ws(' ', v.marca, v.modelo, v.version, v.anio, v.placa, vid(v.id), v.vin, v.color)) like all (t)
   ), cuenta as (
     select count(*) as todos, count(*) filter (where (a).fase = 'preparacion') as prep,
            count(*) filter (where (a).fase = 'disponible') as disp, count(*) filter (where (a).fase = 'vendido') as vend from base
@@ -329,7 +331,8 @@ begin
   select * into v from v_autos where id = num(p ->> 'id');
   if v.id is null then return null; end if;
   return como_json(v, dueno) || jsonb_build_object(
-    'fotos', coalesce((select jsonb_agg(id order by orden, creado) from fotos where vehiculo_id = v.id), '[]'),
+    'fotos', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'noche', noche) order by orden, creado) from fotos where vehiculo_id = v.id), '[]'),
+    'vuelta', v.vuelta,
     'notas', coalesce((select jsonb_agg(jsonb_build_object('id', n.id::text, 'fecha', ms(n.fecha), 'texto', n.texto, 'foto', n.foto, 'autor', x.nombre) order by n.fecha desc, n.id desc)
                 from notas n left join usuarios x on x.id = n.usuario_id where n.vehiculo_id = v.id), '[]'),
     'comprador', (select como_json(c) from clientes c where c.id = v.comprador_id),
@@ -390,11 +393,12 @@ begin
   cuando := fecha_valida((p ->> 'fechaCompra')::numeric, null, 'La fecha de ingreso');
   prov := cliente_valido(p ->> 'proveedorId', 'Elige o registra a quién se le compró el vehículo.');
   perform vin_libre(f ->> 'vin', null);
-  insert into vehiculos (marca, modelo, anio, carroceria, placa, modalidad, color, combustible, transmision, motor, kilometraje, vin, numero_motor, descripcion,
-                         fecha_compra, precio_compra, proveedor_id)
-  values (trim(p ->> 'marca'), trim(p ->> 'modelo'), (p ->> 'anio')::int, p ->> 'carroceria', upper(trim(coalesce(p ->> 'placa', ''))), p ->> 'modalidad',
-          trim(f ->> 'color'), f ->> 'combustible', f ->> 'transmision', trim(coalesce(f ->> 'motor', '')), (f ->> 'kilometraje')::int, coalesce(f ->> 'vin', ''),
-          upper(trim(coalesce(f ->> 'numeroMotor', ''))), trim(coalesce(f ->> 'descripcion', '')), cuando, (p ->> 'precioCompra')::numeric, prov)
+  insert into vehiculos (marca, modelo, version, anio, carroceria, placa, modalidad, color, combustible, transmision, cuatro_x_cuatro, motor, cilindros, puertas, asientos, uso,
+                         kilometraje, vin, numero_motor, fecha_compra, precio_compra, proveedor_id)
+  values (trim(p ->> 'marca'), trim(p ->> 'modelo'), trim(coalesce(p ->> 'version', '')), (p ->> 'anio')::int, p ->> 'carroceria', upper(trim(coalesce(p ->> 'placa', ''))),
+          p ->> 'modalidad', trim(f ->> 'color'), f ->> 'combustible', f ->> 'transmision', coalesce((f ->> 'cuatroPorCuatro')::boolean, false), trim(coalesce(f ->> 'motor', '')),
+          (f ->> 'cilindros')::int, (f ->> 'puertas')::int, (f ->> 'asientos')::int, coalesce(f ->> 'uso', ''),
+          (f ->> 'kilometraje')::int, coalesce(f ->> 'vin', ''), upper(trim(coalesce(f ->> 'numeroMotor', ''))), cuando, (p ->> 'precioCompra')::numeric, prov)
   returning id into nuevo;
   perform anotar(nuevo, u.id, case when p ->> 'modalidad' = 'propio' then 'Registró la compra por ' else 'Registró el ingreso en consignación. Acordado: ' end
                               || quetzales((p ->> 'precioCompra')::numeric));
@@ -413,16 +417,53 @@ begin
   if p ->> 'modalidad' <> v.modalidad then
     cambios := cambios || ('modalidad a ' || case when p ->> 'modalidad' = 'propio' then 'propio del predio' else 'en consignación' end);
   end if;
-  if (f ->> 'kilometraje')::int <> v.kilometraje then
-    cambios := cambios || format('kilometraje de %s a %s', to_char(v.kilometraje, 'FM9,999,990'), to_char((f ->> 'kilometraje')::int, 'FM9,999,990'));
+  if (f ->> 'kilometraje')::int is distinct from v.kilometraje then
+    cambios := cambios || format('kilometraje de %s a %s', coalesce(to_char(v.kilometraje, 'FM9,999,990'), 'sin registrar'),
+                                 coalesce(to_char((f ->> 'kilometraje')::int, 'FM9,999,990'), 'sin registrar'));
   end if;
-  update vehiculos set marca = trim(p ->> 'marca'), modelo = trim(p ->> 'modelo'), anio = (p ->> 'anio')::int, carroceria = p ->> 'carroceria',
+  update vehiculos set marca = trim(p ->> 'marca'), modelo = trim(p ->> 'modelo'), version = trim(coalesce(p ->> 'version', '')), anio = (p ->> 'anio')::int, carroceria = p ->> 'carroceria',
          placa = upper(trim(coalesce(p ->> 'placa', ''))), modalidad = p ->> 'modalidad', color = trim(f ->> 'color'), combustible = f ->> 'combustible',
-         transmision = f ->> 'transmision', motor = trim(coalesce(f ->> 'motor', '')), kilometraje = (f ->> 'kilometraje')::int, vin = coalesce(f ->> 'vin', ''),
-         numero_motor = upper(trim(coalesce(f ->> 'numeroMotor', ''))), descripcion = trim(coalesce(f ->> 'descripcion', '')),
+         transmision = f ->> 'transmision', cuatro_x_cuatro = coalesce((f ->> 'cuatroPorCuatro')::boolean, false), motor = trim(coalesce(f ->> 'motor', '')),
+         cilindros = (f ->> 'cilindros')::int, puertas = (f ->> 'puertas')::int, asientos = (f ->> 'asientos')::int, uso = coalesce(f ->> 'uso', ''),
+         kilometraje = (f ->> 'kilometraje')::int, vin = coalesce(f ->> 'vin', ''), numero_motor = upper(trim(coalesce(f ->> 'numeroMotor', ''))),
          precio_compra = coalesce(precio, precio_compra)
    where id = v.id;
   perform anotar(v.id, u.id, case when cardinality(cambios) = 0 then 'Editó la ficha técnica' else 'Cambió ' || array_to_string(cambios, ', ') end);
+  return '{"ok": true}';
+end $$;
+
+/* Los accesorios, en el orden en que se eligieron: sin vacíos ni repetidos, y no más de 24. */
+create or replace function app.accesorios(p jsonb) returns jsonb language sql immutable as $$
+  with limpios as (
+    select left(trim(x), 40) as t, n from jsonb_array_elements_text(case when jsonb_typeof(p) = 'array' then p else '[]' end) with ordinality e(x, n)
+  ), unicos as (
+    select distinct on (lower(t)) t, n from limpios where t <> '' order by lower(t), n
+  ), primeros as (
+    select t, n from unicos order by n limit 24
+  )
+  select coalesce(jsonb_agg(t order by n), '[]') from primeros
+$$;
+
+/* Cómo se enseña en el catálogo. Una parte con detalle siempre dice cuál: quien compra lo lee antes de venir. */
+create or replace function app.guardar_publicacion(p_sesion text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = app, public, pg_temp as $$
+declare u usuarios := exigir(p_sesion, 'dueno'); v v_autos := tomar(p ->> 'id'); parte text; x jsonb; t text; r jsonb := '{}'; e jsonb := '{}'; i boolean := coalesce((p ->> 'inactivo')::boolean, false);
+begin
+  foreach parte in array array['motor', 'caja', 'carroceria', 'aire', 'bolsas'] loop
+    x := p -> 'revision' -> parte;
+    continue when x is null or jsonb_typeof(x) <> 'object';
+    t := left(trim(coalesce(x ->> 'detalle', '')), 80);
+    if (x ->> 'bien')::boolean then r := r || jsonb_build_object(parte, '{"bien": true, "detalle": ""}'::jsonb);
+    elsif t = '' then e := e || jsonb_build_object(parte, 'Escribe qué detalle tiene.');
+    else r := r || jsonb_build_object(parte, jsonb_build_object('bien', false, 'detalle', t));
+    end if;
+  end loop;
+  if e <> '{}' then perform fallar('PA422', 'Revisa los datos marcados.', e); end if;
+  update vehiculos set revision = r, equipo = accesorios(p -> 'equipo'), inactivo = i, solo_efectivo = coalesce((p ->> 'soloEfectivo')::boolean, false), tiktok = coalesce(p ->> 'tiktok', ''),
+         destacado = coalesce((p ->> 'destacado')::boolean, false), descripcion = left(trim(coalesce(p ->> 'descripcion', '')), 600)
+   where id = v.id;
+  perform anotar(v.id, u.id, case when i and not v.inactivo then 'Lo marcó como inactivo en la SAT' when v.inactivo and not i then 'Lo marcó como activo en la SAT'
+                                  else 'Cambió cómo se enseña en el catálogo' end);
   return '{"ok": true}';
 end $$;
 
@@ -585,16 +626,43 @@ declare u usuarios := exigir(p_sesion); v v_autos := tomar(p ->> 'id'); n int;
 begin
   select count(*) into n from fotos where vehiculo_id = v.id;
   if n >= 20 then perform fallar('PA409', 'Este carro ya tiene 20 fotos, que es el máximo.'); end if;
-  insert into fotos (id, vehiculo_id, orden) values ((p ->> 'foto')::uuid, v.id, coalesce((select max(orden) from fotos where vehiculo_id = v.id), 0) + 1);
+  insert into fotos (id, vehiculo_id, orden, peso)
+  values ((p ->> 'foto')::uuid, v.id, coalesce((select max(orden) from fotos where vehiculo_id = v.id), 0) + 1, (p ->> 'peso')::int);
   return jsonb_build_object('id', p ->> 'foto');
 end $$;
 
+/* Los dos tamaños de una foto de anochecer o de una vuelta. */
+create or replace function app.par(p_id uuid) returns jsonb language sql immutable as
+  $$ select case when p_id is null then '[]'::jsonb else jsonb_build_array(p_id, p_id::text || '-m') end $$;
+
+/* `sobran`: los archivos que ya nadie usa. El servidor los borra. */
 create or replace function app.quitar_foto(p_sesion text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = app, public, pg_temp as $$
-declare u usuarios := exigir(p_sesion); v v_autos := tomar(p ->> 'id'); f uuid;
+declare u usuarios := exigir(p_sesion); v v_autos := tomar(p ->> 'id'); f fotos;
 begin
-  delete from fotos where id = (p ->> 'foto')::uuid and vehiculo_id = v.id returning id into f;
-  return jsonb_build_object('ok', true, 'foto', f);
+  delete from fotos where id = (p ->> 'foto')::uuid and vehiculo_id = v.id returning * into f;
+  return jsonb_build_object('sobran', case when f.id is null then '[]'::jsonb else jsonb_build_array(f.id) || par(f.noche) end);
+end $$;
+
+/* Guarda la foto de anochecer. Con `noche` vacío, se vuelve a la original. */
+create or replace function app.poner_noche(p_sesion text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = app, public, pg_temp as $$
+declare u usuarios := exigir(p_sesion); f fotos;
+begin
+  select * into f from fotos where id = (p ->> 'foto')::uuid for update;
+  if f.id is null then perform fallar('PA404', 'Esa foto ya no existe.'); end if;
+  update fotos set noche = (p ->> 'noche')::uuid, peso_noche = (p ->> 'peso')::int where id = f.id;
+  return jsonb_build_object('sobran', par(f.noche));
+end $$;
+
+/* Guarda la vuelta al carro. Con `vuelta` vacío, se quita. */
+create or replace function app.poner_vuelta(p_sesion text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = app, public, pg_temp as $$
+declare u usuarios := exigir(p_sesion); v v_autos := tomar(p ->> 'id');
+begin
+  update vehiculos set vuelta = (p ->> 'vuelta')::uuid, vuelta_peso = (p ->> 'peso')::int where id = v.id;
+  perform anotar(v.id, u.id, case when p ->> 'vuelta' is null then 'Quitó la vuelta al carro' else 'Subió la vuelta al carro' end);
+  return jsonb_build_object('sobran', par(v.vuelta));
 end $$;
 
 create or replace function app.portada(p_sesion text, p jsonb) returns jsonb
@@ -612,6 +680,40 @@ begin
   perform exigir(p_sesion);
   return jsonb_build_object('existe', exists (select 1 from notas where foto = (p ->> 'foto')::uuid));
 end $$;
+
+/* Lo que ocupan las fotos. Las que no tienen dato cuentan como 150 kB, que es lo que pesa una reducida. */
+create or replace function app.espacio() returns jsonb language sql stable as $$
+  select jsonb_build_object('fotos', f.n + a.n, 'vueltas', v.n, 'bytes', f.b + a.n * 150000 + v.b)
+    from (select count(*) n, coalesce(sum(coalesce(peso, 150000) + coalesce(peso_noche, 0)), 0) b from app.fotos) f, (select count(*) n from app.notas where foto is not null) a,
+         (select count(vuelta) n, coalesce(sum(vuelta_peso), 0) b from app.vehiculos) v
+$$;
+
+/* Si los archivos pasan del tope, cuáles se pueden borrar: de los carros vendidos hace más de un mes, la vuelta y todas las fotos menos la portada, empezando por el más antiguo.
+   Se espera un mes porque una venta reciente todavía se puede anular. Da pocas por noche: Cloudflare gratis permite 1,000 borrados al día. */
+create or replace function app.fotos_sobrantes(p_tope bigint) returns jsonb
+language sql stable security definer set search_path = app, public, pg_temp as $$
+  with vendidos as (select vehiculo_id, fecha from ventas where not anulada and fecha < now() - interval '30 days'),
+  candidatas as (
+    select 'foto' as que, f.id::text as clave, jsonb_build_array(f.id) || par(f.noche) as archivos, coalesce(f.peso, 150000) + coalesce(f.peso_noche, 0) as peso, s.fecha, f.vehiculo_id, f.orden,
+           row_number() over (partition by f.vehiculo_id order by f.orden, f.creado) > 1 as sobra
+      from fotos f join vendidos s using (vehiculo_id)
+    union all
+    select 'vuelta', v.id::text, par(v.vuelta), v.vuelta_peso, s.fecha, v.id, 1000, true from vehiculos v join vendidos s on s.vehiculo_id = v.id where v.vuelta is not null),
+  elegidas as (select *, sum(peso) over (order by fecha, vehiculo_id, orden desc, clave) - peso as antes from candidatas where sobra)
+  select coalesce(jsonb_agg(jsonb_build_object('que', que, 'clave', clave, 'archivos', archivos) order by fecha, vehiculo_id, orden desc, clave), '[]')
+    from (select * from elegidas where antes < (espacio() ->> 'bytes')::bigint - p_tope order by fecha, vehiculo_id, orden desc, clave limit 100) x
+$$;
+
+/* Se llama cuando los archivos ya no existen. Si algo falla en medio, la noche siguiente se repite sin daño. */
+create or replace function app.olvidar_fotos(p_lista jsonb) returns jsonb
+language sql security definer set search_path = app, public, pg_temp as $$
+  with lista as (select x ->> 'que' as que, x ->> 'clave' as clave from jsonb_array_elements(p_lista) x),
+  quitadas as (delete from fotos where id::text in (select clave from lista where que = 'foto') returning vehiculo_id),
+  vueltas as (update vehiculos set vuelta = null, vuelta_peso = null where id::text in (select clave from lista where que = 'vuelta') returning id),
+  aviso as (insert into historial (vehiculo_id, texto)
+            select vehiculo_id, 'Se quitaron ' || count(*) || ' fotos para liberar espacio. Quedó la portada' from quitadas group by vehiculo_id returning 1)
+  select jsonb_build_object('fotos', (select count(*) from quitadas), 'vueltas', (select count(*) from vueltas), 'carros', (select count(*) from aviso))
+$$;
 
 -- ------------------------------------------------------------------ Clientes
 
@@ -689,13 +791,71 @@ begin
   return como_json(r);
 end $$;
 
+-- ------------------------------------------------------------------ Listas de Excel
+
+create or replace function app.solo_placa(t text) returns text language sql immutable as
+  $$ select substring(regexp_replace(upper(coalesce(t, '')), '[\s-]', '', 'g') from '^.*\d{3}[A-Z]{3}$') $$;
+
+/* Guarda los carros que un predio traía en Excel. O entran todos o no entra ninguno. `p_usuario` es null si se importa desde la terminal. */
+create or replace function app.guardar_carros(p_usuario int, p_carros jsonb) returns jsonb language plpgsql as $$
+declare repetidos text[]; n int;
+begin
+  -- Si dos personas suben la misma lista a la vez, la segunda espera y ve los carros de la primera.
+  lock table app.vehiculos in share row exclusive mode;
+  select array_agg(coalesce(nullif(x.vin, ''), x.placa)) into repetidos
+    from jsonb_to_recordset(p_carros) as x(vin text, placa text)
+   where exists (select 1 from app.v_autos v where (x.vin <> '' and v.vin = x.vin) or (v.fase <> 'vendido' and app.solo_placa(v.placa) = app.solo_placa(x.placa)));
+  if repetidos is not null then
+    perform app.fallar('PA409', 'Ya están en el sistema: ' || array_to_string(repetidos[:5], ', ')
+      || case when cardinality(repetidos) > 5 then format(' y %s más', cardinality(repetidos) - 5) else '' end || '. Quítalos de la hoja y vuelve a subirla.');
+  end if;
+  with nuevos as (
+    insert into app.vehiculos (marca, modelo, version, anio, carroceria, placa, modalidad, color, combustible, transmision, motor, kilometraje, vin, descripcion,
+                               fecha_compra, precio_compra, fecha_disponible, precio_pedido)
+    -- El carro entra a mediodía de Guatemala, como lo guarda el panel. Con precio de venta queda publicado desde su ingreso.
+    select marca, modelo, coalesce(version, ''), anio, carroceria, placa, modalidad, color, combustible, transmision, motor, kilometraje, vin, descripcion,
+           app.utc(ingreso + time '12:00'), compra, case when venta is not null then app.utc(ingreso + time '12:00') end, venta
+      from jsonb_to_recordset(p_carros) as x(marca text, modelo text, version text, anio int, carroceria text, placa text, modalidad text, color text, combustible text,
+           transmision text, motor text, kilometraje int, vin text, descripcion text, ingreso date, compra numeric, venta numeric)
+     order by ingreso
+    returning id),
+  anotados as (insert into app.historial (vehiculo_id, usuario_id, texto) select id, p_usuario, 'Se importó de la lista anterior del predio' from nuevos returning 1)
+  select count(*) into n from anotados;
+  return jsonb_build_object('nuevos', n);
+end $$;
+
+/* Un cliente que ya está no se toca: así una lista larga se puede volver a subir. */
+create or replace function app.guardar_clientes(p_usuario int, p_clientes jsonb) returns jsonb language sql as $$
+  with nuevos as (
+    insert into app.clientes (tipo_doc, nombres, apellidos, documento, nit, telefono, correo, direccion)
+    select "tipoDoc", nombres, apellidos, documento, nit, telefono, correo, direccion
+      from jsonb_to_recordset(p_clientes) as x("tipoDoc" text, nombres text, apellidos text, documento text, nit text, telefono text, correo text, direccion text)
+    on conflict do nothing returning 1)
+  select jsonb_build_object('nuevos', count(*), 'repetidos', jsonb_array_length(p_clientes) - count(*)) from nuevos
+$$;
+
+create or replace function app.importar(p_sesion text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = app, public, pg_temp as $$
+declare u usuarios := exigir(p_sesion, 'dueno');
+begin
+  return case when p ? 'carros' then guardar_carros(u.id, p -> 'carros') else guardar_clientes(u.id, p -> 'clientes') end;
+end $$;
+
 -- ------------------------------------------------------------------ Ajustes: datos del predio y equipo
+
+/* Lo que el dueño escribe en Ajustes y ve el público. */
+create or replace function app.datos_predio(c app.configuracion) returns jsonb language sql immutable as $$
+  select jsonb_build_object('nombre', c.nombre, 'direccion', c.direccion, 'mapa', c.mapa, 'horario', c.horario, 'correo', c.correo,
+    'whatsapp', c.whatsapp, 'whatsappOtro', c.whatsapp_otro, 'whatsappCompra', c.whatsapp_compra,
+    'tiktok', c.tiktok, 'seguidores', c.seguidores, 'facebook', c.facebook, 'instagram', c.instagram, 'youtube', c.youtube,
+    'ejemplo', c.ejemplo, 'whatsappPrueba', case when c.ejemplo then c.whatsapp_prueba else '' end)
+$$;
 
 create or replace function app.ajustes(p_sesion text, p jsonb) returns jsonb
 language plpgsql security definer set search_path = app, public, pg_temp as $$
 begin
   perform exigir(p_sesion, 'dueno');
-  return (select to_jsonb(c) - 'unica' - 'ejemplo_al' from configuracion c) || jsonb_build_object('equipo', (select jsonb_agg(como_json(u) order by u.activo desc, u.rol, u.nombre) from usuarios u));
+  return (select datos_predio(c) || jsonb_build_object('verPlaca', c.ver_placa) from configuracion c) || jsonb_build_object('espacio', espacio(), 'equipo', (select jsonb_agg(como_json(u) order by u.activo desc, u.rol, u.nombre) from usuarios u));
 end $$;
 
 create or replace function app.guardar_ajustes(p_sesion text, p jsonb) returns jsonb
@@ -703,8 +863,14 @@ language plpgsql security definer set search_path = app, public, pg_temp as $$
 begin
   perform exigir(p_sesion, 'dueno');
   if trim(coalesce(p ->> 'nombre', '')) = '' then perform fallar('PA422', 'Revisa los datos marcados.', '{"nombre": "Escribe el nombre del predio."}'); end if;
-  update configuracion set nombre = trim(p ->> 'nombre'), direccion = trim(coalesce(p ->> 'direccion', '')), horario = trim(coalesce(p ->> 'horario', '')),
-         whatsapp = coalesce(p ->> 'whatsapp', ''), tasa = (p ->> 'tasa')::numeric, tema = coalesce(p ->> 'tema', 'noche');
+  update configuracion set nombre = trim(p ->> 'nombre'), direccion = trim(coalesce(p ->> 'direccion', '')), mapa = coalesce(p ->> 'mapa', ''),
+         horario = trim(coalesce(p ->> 'horario', '')), correo = coalesce(p ->> 'correo', ''),
+         whatsapp = coalesce(p ->> 'whatsapp', ''), whatsapp_otro = coalesce(p ->> 'whatsappOtro', ''), whatsapp_compra = coalesce(p ->> 'whatsappCompra', ''),
+         tiktok = coalesce(p ->> 'tiktok', ''), seguidores = trim(coalesce(p ->> 'seguidores', '')),
+         facebook = coalesce(p ->> 'facebook', ''), instagram = coalesce(p ->> 'instagram', ''), youtube = coalesce(p ->> 'youtube', ''),
+         ver_placa = coalesce((p ->> 'verPlaca')::boolean, false),
+         -- Solo se cambia con datos de muestra: es cuando el formulario lo pide.
+         whatsapp_prueba = case when ejemplo then coalesce(p ->> 'whatsappPrueba', '') else whatsapp_prueba end;
   return '{"ok": true}';
 end $$;
 
@@ -783,12 +949,19 @@ end $$;
 create or replace function app.catalogo_publico() returns jsonb
 language sql stable security definer set search_path = app, public, pg_temp as $$
   select jsonb_build_object(
-    'predio', (select jsonb_build_object('nombre', nombre, 'direccion', direccion, 'horario', horario, 'whatsapp', whatsapp, 'tasa', tasa, 'tema', tema, 'ejemplo', ejemplo) from configuracion),
+    'predio', (select datos_predio(c) || jsonb_build_object('visitas', exists (select 1 from usuarios where visita and activo)) from configuracion c),
     'carros', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', lower(vid(v.id)), 'marca', v.marca, 'modelo', v.modelo, 'anio', v.anio, 'precio', v.precio_pedido, 'km', v.kilometraje, 'tipo', v.carroceria,
-        'caja', v.transmision, 'combustible', v.combustible, 'motor', v.motor, 'color', v.color, 'descripcion', v.descripcion, 'vendido', v.fase = 'vendido',
+        'id', lower(vid(v.id)), 'marca', v.marca, 'modelo', v.modelo, 'version', v.version, 'anio', v.anio, 'precio', v.precio_pedido, 'km', v.kilometraje, 'tipo', v.carroceria,
+        'caja', v.transmision, 'cuatroPorCuatro', v.cuatro_x_cuatro, 'combustible', v.combustible, 'motor', v.motor, 'cilindros', v.cilindros, 'color', v.color,
+        'puertas', v.puertas, 'asientos', v.asientos, 'uso', v.uso, 'equipo', v.equipo, 'descripcion', v.descripcion, 'revision', v.revision,
+        'inactivo', v.inactivo, 'soloEfectivo', v.solo_efectivo, 'tiktok', v.tiktok, 'destacado', v.destacado, 'vendido', v.fase = 'vendido',
         'desde', to_char(gt(v.fecha_disponible), 'YYYY-MM-DD'),
-        'fotos', coalesce((select jsonb_agg('/fotos/' || f.id order by f.orden, f.creado) from fotos f where f.vehiculo_id = v.id), '[]')) order by v.fecha_disponible desc, v.id desc)
+        'vuelta', case when v.fase = 'disponible' then '/fotos/' || v.vuelta end,
+        'fotos', coalesce((select jsonb_agg(jsonb_build_object('url', '/fotos/' || coalesce(f.noche, f.id), 'noche', f.noche is not null) order by f.orden, f.creado)
+                   from fotos f where f.vehiculo_id = v.id), '[]'))
+        -- Un carro vendido ya es de alguien más: su placa no se enseña aunque el predio las publique.
+        || case when v.fase = 'disponible' and (select ver_placa from configuracion) then jsonb_build_object('placa', v.placa, 'vin', v.vin) else '{}' end
+        order by v.fecha_disponible desc, v.id desc)
       from v_autos v
      where v.fase = 'disponible' or (v.fase = 'vendido' and v.venta_fecha > now() - interval '10 days')), '[]'))
 $$;

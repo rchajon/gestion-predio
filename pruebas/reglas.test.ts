@@ -7,8 +7,8 @@ let cliente: string
 const D = 'sesion-dueno'
 const V = 'sesion-vendedora'
 
-const ficha = { color: 'Blanco', combustible: 'Gasolina', transmision: 'Mecánica', motor: '1.8', kilometraje: 80_000, vin: '', numeroMotor: '', descripcion: '' }
-const carro = { marca: 'Toyota', modelo: 'Corolla', anio: 2018, carroceria: 'Sedán', placa: 'p 123abc', modalidad: 'propio', ficha }
+const ficha = { color: 'Blanco', combustible: 'Gasolina', transmision: 'Mecánica', motor: '1.8', cilindros: 4, puertas: 4, asientos: null, uso: 'Particular', kilometraje: 80_000, vin: '', numeroMotor: '', cuatroPorCuatro: false }
+const carro = { marca: 'Toyota', modelo: 'Corolla', version: 'LE', anio: 2018, carroceria: 'Sedán', placa: 'p 123abc', modalidad: 'propio', ficha }
 const comprar = async (extra: object = {}): Promise<string> =>
   (await p.pedir(D, 'registrar_compra', { ...carro, fechaCompra: hace(10), precioCompra: 80_000, proveedorId: cliente, ...extra })).id
 const venta = (extra: object = {}) => ({ fecha: hace(0), precio: 100_000, vendedorId: 2, formaPago: 'Contado', comision: 1_500, compradorId: cliente, ...extra })
@@ -160,12 +160,103 @@ describe('el catálogo público', () => {
     expect(await publicado(id)).toBeUndefined()
     await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 99_900 })
     const c = await publicado(id)
-    expect(c).toMatchObject({ precio: 99_900, vendido: false, caja: 'Mecánica', tipo: 'Sedán' })
-    expect(Object.keys(c).sort()).toEqual(['anio', 'caja', 'color', 'combustible', 'descripcion', 'desde', 'fotos', 'id', 'km', 'marca', 'modelo', 'motor', 'precio', 'tipo', 'vendido'])
+    expect(c).toMatchObject({ precio: 99_900, vendido: false, caja: 'Mecánica', tipo: 'Sedán', version: 'LE', cilindros: 4, puertas: 4, asientos: null, uso: 'Particular', equipo: [] })
+    expect(Object.keys(c).sort()).toEqual([
+      'anio', 'asientos', 'caja', 'cilindros', 'color', 'combustible', 'cuatroPorCuatro', 'descripcion', 'desde', 'destacado', 'equipo', 'fotos', 'id', 'inactivo', 'km', 'marca', 'modelo', 'motor',
+      'precio', 'puertas', 'revision', 'soloEfectivo', 'tiktok', 'tipo', 'uso', 'vendido', 'version', 'vuelta',
+    ])
     await p.pedir(D, 'a_la_venta', { id, precioPedido: 95_000 })
     expect((await publicado(id)).precio).toBe(95_000)
     await p.pedir(D, 'a_preparacion', { id })
     expect(await publicado(id)).toBeUndefined()
+  })
+
+  it('la placa y el VIN salen solo si el predio lo decide, y nunca los de un carro vendido', async () => {
+    const vin = '3VWFE21C04M000001'
+    const id = await comprar({ ficha: { ...ficha, vin } })
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 99_900 })
+    await p.pedir(D, 'guardar_ajustes', { nombre: 'Predio', verPlaca: true })
+    expect(await publicado(id)).toMatchObject({ placa: 'P 123ABC', vin })
+    await p.pedir(D, 'registrar_venta', { id, ...venta() })
+    expect(await publicado(id)).not.toHaveProperty('placa')
+    await p.pedir(D, 'guardar_ajustes', { nombre: 'Predio' })
+    expect((await p.pedir(D, 'ajustes')).verPlaca).toBe(false)
+  })
+
+  it('lleva los datos y las redes del predio, y el número de prueba solo con datos de muestra', async () => {
+    const datos = {
+      nombre: 'Predio', direccion: 'Zona 1', mapa: 'https://maps.app.goo.gl/abc', horario: 'Lunes a sábado', correo: 'ventas@predio.com', whatsapp: '50255120000', whatsappOtro: '', whatsappCompra: '',
+      tiktok: 'predio', seguidores: '1K', facebook: 'https://www.facebook.com/predio', instagram: 'https://www.instagram.com/predio', youtube: 'https://www.youtube.com/@predio',
+    }
+    const predio = async () => (await p.comoApi('select app.catalogo_publico()::text')).predio
+    await p.pedir(D, 'guardar_ajustes', { ...datos, whatsappPrueba: '50255129999' })
+    expect(await predio()).toEqual({ ...datos, ejemplo: false, whatsappPrueba: '', visitas: false })
+    await p.base.consultar('update app.configuracion set ejemplo = true')
+    await p.pedir(D, 'guardar_ajustes', { ...datos, whatsappPrueba: '50255129999' })
+    expect(await predio()).toEqual({ ...datos, ejemplo: true, whatsappPrueba: '50255129999', visitas: false })
+    await p.base.consultar(`update app.configuracion set ejemplo = false, whatsapp_prueba = ''`)
+    expect(await rechazo(p.pedir(D, 'guardar_ajustes', { ...datos, facebook: 'https://otra.com/predio' }))).toBe('23514')
+  })
+})
+
+describe('cómo se enseña un carro', () => {
+  const publicar = { equipo: [' Neblineras ', '', 'neblineras', 'Aros de aleación'], revision: { motor: { bien: true, detalle: 'se ignora' }, caja: { bien: false, detalle: ' Empieza a fallar ' }, otra: { bien: true } }, inactivo: true, soloEfectivo: true, tiktok: 'https://www.tiktok.com/@x/video/1', destacado: true, descripcion: 'Un solo dueño.' }
+
+  it('lo cambia el dueño, queda en el historial y sale en el catálogo', async () => {
+    const id = await comprar({ ficha: { ...ficha, kilometraje: null } })
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 50_000 })
+    expect(await rechazo(p.pedir(V, 'guardar_publicacion', { id, ...publicar }))).toBe('PA403')
+    await p.pedir(D, 'guardar_publicacion', { id, ...publicar })
+    const revision = { motor: { bien: true, detalle: '' }, caja: { bien: false, detalle: 'Empieza a fallar' } }
+    expect(await publicado(id)).toMatchObject({ revision, inactivo: true, soloEfectivo: true, destacado: true, tiktok: publicar.tiktok, descripcion: 'Un solo dueño.', km: null })
+    const v = await p.pedir(D, 'vehiculo', { id })
+    expect(v.publicacion.revision).toEqual(revision)
+    // Los accesorios quedan sin espacios de más ni repetidos, en el orden en que se eligieron.
+    expect(v.publicacion.equipo).toEqual(['Neblineras', 'Aros de aleación'])
+    expect(v.historial[0].texto).toBe('Lo marcó como inactivo en la SAT')
+    await p.pedir(D, 'actualizar_ficha', { id, ...carro, version: 'XLE', ficha: { ...ficha, puertas: 5, uso: '' } })
+    const w = await p.pedir(D, 'vehiculo', { id })
+    expect(w.historial[0].texto).toBe('Cambió kilometraje de sin registrar a 80,000')
+    expect([w.version, w.ficha.puertas, w.ficha.asientos, w.ficha.uso]).toEqual(['XLE', 5, null, ''])
+    // Editar la ficha no toca lo que se enseña en el catálogo.
+    expect(w.publicacion).toEqual(v.publicacion)
+    expect((await p.pedir(V, 'inventario', { q: 'corolla xle' })).total).toBe(1)
+  })
+
+  it('una parte con detalle tiene que decir cuál', async () => {
+    const id = await comprar()
+    const intento = p.pedir(D, 'guardar_publicacion', { id, ...publicar, revision: { carroceria: { bien: false, detalle: '  ' } } })
+    await expect(intento).rejects.toMatchObject({ code: 'PA422', detail: expect.stringContaining('carroceria') })
+    expect(await rechazo(p.pedir(D, 'guardar_publicacion', { id, ...publicar, tiktok: 'https://otra.com/x' }))).toBe('23514')
+  })
+
+  it('la foto de anochecer reemplaza a la original en el catálogo, y se puede volver a ella', async () => {
+    const id = await comprar()
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 50_000 })
+    const [foto, noche, otra] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+    await p.pedir(V, 'agregar_foto', { id, foto, peso: 200_000 })
+    expect((await publicado(id)).fotos).toEqual([{ url: `/fotos/${foto}`, noche: false }])
+    expect(await p.pedir(V, 'poner_noche', { foto, noche, peso: 90_000 })).toEqual({ sobran: [] })
+    expect((await publicado(id)).fotos).toEqual([{ url: `/fotos/${noche}`, noche: true }])
+    expect((await p.pedir(V, 'vehiculo', { id })).portada).toBe(noche)
+    // Lo que se reemplaza se tiene que borrar del almacén, en sus dos tamaños.
+    expect(await p.pedir(V, 'poner_noche', { foto, noche: otra, peso: 90_000 })).toEqual({ sobran: [noche, `${noche}-m`] })
+    expect(await p.pedir(V, 'poner_noche', { foto })).toEqual({ sobran: [otra, `${otra}-m`] })
+    expect((await publicado(id)).fotos).toEqual([{ url: `/fotos/${foto}`, noche: false }])
+    await p.pedir(V, 'poner_noche', { foto, noche, peso: 90_000 })
+    expect(await p.pedir(V, 'quitar_foto', { id, foto })).toEqual({ sobran: [foto, noche, `${noche}-m`] })
+    expect(await rechazo(p.pedir(V, 'poner_noche', { foto, noche, peso: 1 }))).toBe('PA404')
+  })
+
+  it('la vuelta solo se ofrece mientras el carro está a la venta', async () => {
+    const id = await comprar()
+    await p.pedir(D, 'a_la_venta', { id, fecha: hace(1), precioPedido: 50_000 })
+    const vuelta = crypto.randomUUID()
+    await p.pedir(V, 'poner_vuelta', { id, vuelta, peso: 4_000_000 })
+    expect((await publicado(id)).vuelta).toBe(`/fotos/${vuelta}`)
+    await p.pedir(D, 'registrar_venta', { id, ...venta() })
+    expect(await publicado(id)).toMatchObject({ vendido: true, vuelta: null })
+    expect(await p.pedir(V, 'poner_vuelta', { id })).toEqual({ sobran: [vuelta, `${vuelta}-m`] })
   })
 })
 
@@ -182,7 +273,7 @@ describe('los clientes', () => {
   it('dos carros no pueden tener el mismo VIN', async () => {
     const con = { ficha: { ...ficha, vin: '1FATP8UH3K5159596' } }
     await comprar(con)
-    await expect(comprar(con)).rejects.toMatchObject({ code: 'PA409', message: expect.stringContaining('Toyota Corolla 2018') })
+    await expect(comprar(con)).rejects.toMatchObject({ code: 'PA409', message: expect.stringContaining('Toyota Corolla LE 2018') })
   })
 })
 
@@ -190,6 +281,7 @@ describe('la demostración', () => {
   it('una visita ve lo mismo que el dueño y no puede guardar nada', async () => {
     await p.base.consultar(`insert into app.usuarios (nombre, correo, clave, rol, visita) values ('Visita', 'visita@prueba.com', crypt('clave-visita', gen_salt('bf', 4)), 'dueno', true)`)
     await p.pedir('S', 'entrar', { correo: 'visita@prueba.com', clave: 'clave-visita' })
+    expect((await p.comoApi('select app.catalogo_publico()::text')).predio.visitas).toBe(true)
     expect((await p.pedir('S', 'resumen', { rango: 'mes' })).actual).toEqual((await p.pedir(D, 'resumen', { rango: 'mes' })).actual)
     const id = await comprar()
     const foto = '00000000-0000-4000-8000-000000000009'
@@ -199,8 +291,10 @@ describe('la demostración', () => {
       ['agregar_gasto', { id, fecha: hace(0), tipo: 'otro', descripcion: '', monto: 1 }],
       ['agregar_nota', { id, texto: 'hola' }],
       ['agregar_foto', { id, foto }],
+      ['poner_vuelta', { id, vuelta: foto, peso: 1 }],
+      ['guardar_publicacion', { id }],
       ['guardar_cliente', persona({ nombres: 'Nadie', documento: '2000000000101' })],
-      ['guardar_ajustes', { nombre: 'Otro nombre', tasa: 0.1 }],
+      ['guardar_ajustes', { nombre: 'Otro nombre' }],
       ['guardar_usuario', { nombre: 'Intruso', correo: 'x@x.com', clave: '12345678', rol: 'dueno' }],
       ['cambiar_clave', { actual: 'clave-visita', nueva: 'otra-clave-1' }],
     ]
@@ -221,6 +315,44 @@ describe('la demostración', () => {
     expect(despues.fechaCompra - antes.fechaCompra).toBe(3 * DIA)
     expect(await p.base.consultar('select count(*) from app.bitacora')).toEqual([[bitacora]])
     await p.base.consultar('update app.configuracion set ejemplo = false, ejemplo_al = null')
+  })
+})
+
+describe('el espacio de las fotos', () => {
+  const sobrantes = (mb: number): Promise<{ archivos: string[] }[]> => p.comoApi('select app.fotos_sobrantes($1)::text', [mb * 1_000_000])
+  const archivos = async (mb: number) => (await sobrantes(mb)).flatMap((s) => s.archivos)
+  const conFotos = async (id: string, cuantas: number) => {
+    const fotos = Array.from({ length: cuantas }, () => crypto.randomUUID())
+    for (const foto of fotos) await p.pedir(V, 'agregar_foto', { id, foto, peso: 1_000_000 })
+    return fotos
+  }
+
+  it('al acercarse al límite solo se quitan las de carros vendidos hace más de un mes, y queda la portada', async () => {
+    const [viejo, reciente, enVenta] = [await comprar({ fechaCompra: hace(90) }), await comprar({ fechaCompra: hace(90) }), await comprar()]
+    const fotos = await conFotos(viejo, 4)
+    await conFotos(reciente, 3)
+    await conFotos(enVenta, 3)
+    await p.pedir(D, 'registrar_venta', { id: viejo, ...venta({ fecha: hace(45) }) })
+    await p.pedir(D, 'registrar_venta', { id: reciente, ...venta({ fecha: hace(5) }) })
+    // La vuelta es lo primero que se va: con el carro vendido ya no se enseña.
+    const [vuelta, noche] = [crypto.randomUUID(), crypto.randomUUID()]
+    await p.pedir(V, 'poner_vuelta', { id: viejo, vuelta, peso: 4_000_000 })
+    await p.pedir(V, 'poner_noche', { foto: fotos[3], noche, peso: 500_000 })
+    const { bytes } = (await p.pedir(D, 'ajustes')).espacio
+    const mb = bytes / 1_000_000
+    const deVuelta = [vuelta, `${vuelta}-m`]
+    const deUltima = [fotos[3], noche, `${noche}-m`]
+
+    expect(await archivos(mb)).toEqual([])
+    expect(await archivos(mb - 5)).toEqual([...deVuelta, ...deUltima])
+    // Aunque falte más espacio, no toca la portada, la venta reciente ni lo que está a la venta.
+    expect(await archivos(0)).toEqual([...deVuelta, ...deUltima, fotos[2], fotos[1]])
+
+    expect(await p.comoApi('select app.olvidar_fotos($1::jsonb)::text', [JSON.stringify(await sobrantes(0))])).toEqual({ fotos: 3, vueltas: 1, carros: 1 })
+    const v = await p.pedir(D, 'vehiculo', { id: viejo })
+    expect([v.fotos, v.vuelta]).toEqual([[{ id: fotos[0], noche: null }], null])
+    expect(v.historial[0].texto).toBe('Se quitaron 3 fotos para liberar espacio. Quedó la portada')
+    expect((await p.pedir(D, 'ajustes')).espacio.bytes).toBe(bytes - 7_500_000)
   })
 })
 

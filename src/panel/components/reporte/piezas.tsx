@@ -22,7 +22,7 @@ export function EncabezadoHoja({ titulo, children }: { titulo: string; children:
     <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-foreground pb-4">
       <div>
         <p className="text-sm font-semibold">{predio}</p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight first-letter:uppercase">{titulo}</h2>
+        <h2 className="mt-1 ancha text-2xl font-light first-letter:uppercase">{titulo}</h2>
       </div>
       <p className="text-xs text-muted-foreground sm:text-right print:text-right">{children}</p>
     </header>
@@ -42,7 +42,7 @@ export function Numero({ etiqueta, valor, antes }: { etiqueta: string; valor: st
   return (
     <div className="border-l py-4 pl-4 first:border-l-0 first:pl-0 max-sm:[&:nth-child(3)]:border-l-0 max-sm:[&:nth-child(3)]:pl-0 print:[&:nth-child(3)]:border-l print:[&:nth-child(3)]:pl-4">
       <p className="text-xs text-muted-foreground">{etiqueta}</p>
-      <p className="mt-1 text-xl font-semibold">{valor}</p>
+      <p className="ancha mt-1 text-xl font-normal">{valor}</p>
       {antes && <p className="mt-0.5 text-xs text-subtle-foreground">{antes}</p>}
     </div>
   )
@@ -69,8 +69,8 @@ export function ListaBarras({ items }: { items: { etiqueta: string; valor: numbe
         <li key={i.etiqueta} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 text-sm">
           <span className="truncate">{i.etiqueta}</span>
           <span className="font-medium">{i.texto}</span>
-          <span aria-hidden className="col-span-2 block h-1.5 rounded-xs bg-muted">
-            <span className="block h-full rounded-xs bg-brand-600 dark:bg-brand-400" style={{ width: `${(i.valor / max) * 100}%` }} />
+          <span aria-hidden className="col-span-2 block h-1.5 rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-series-1" style={{ width: `${(i.valor / max) * 100}%` }} />
           </span>
         </li>
       ))}

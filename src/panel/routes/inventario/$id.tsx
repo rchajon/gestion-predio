@@ -20,6 +20,7 @@ import { ErrorCarga, EsqueletoPagina } from '@/components/estados'
 import { EtiquetaConsignacion, EtiquetaFase } from '@/components/inventario/fase'
 import { Dialogo, DialogoALaVenta, DialogoFicha, DialogoGasto, DialogoMotivo, DialogoVenta } from '@/components/inventario/formularios'
 import { Galeria } from '@/components/inventario/galeria'
+import { DialogoPublicacion, EnElCatalogo } from '@/components/inventario/publicacion'
 import { Panel } from '@/components/panel'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -35,7 +36,7 @@ export const Route = createFileRoute('/inventario/$id')({
   component: Detalle,
 })
 
-type Dialogo = 'gasto' | 'a-la-venta' | 'venta' | 'anular-venta' | 'ficha' | 'proveedor' | 'comprador' | null
+type Dialogo = 'publicacion' | 'gasto' | 'a-la-venta' | 'venta' | 'anular-venta' | 'ficha' | 'proveedor' | 'comprador' | null
 
 function Detalle() {
   const { id } = Route.useParams()
@@ -63,15 +64,21 @@ function Detalle() {
         <div className="rounded-lg border bg-card px-5 py-10 text-center">
           <h1 className="text-base font-semibold">No encontramos este vehículo</h1>
           <p className="mt-1 text-sm text-muted-foreground">Revisa la dirección o búscalo en el inventario.</p>
-          <Link to="/inventario" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+          <Link to="/inventario" className="mt-3 inline-block text-sm font-medium text-acento hover:underline">
             Volver al inventario
           </Link>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <Encabezado v={v} dueno={dueno} onAccion={setDialogo} />
-          {dueno ? <Cuentas v={v} /> : <PrecioVendedor v={v} />}
-          <Recorrido v={v} dueno={dueno} />
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-7">
+            <Galeria v={v} />
+            <div className="@container flex min-w-0 flex-1 flex-col gap-4">
+              <Encabezado v={v} dueno={dueno} onAccion={setDialogo} />
+              {dueno ? <Cuentas v={v} /> : <PrecioVendedor v={v} />}
+              <Recorrido v={v} dueno={dueno} />
+            </div>
+          </div>
+          <EnElCatalogo v={v} onEditar={dueno ? () => setDialogo('publicacion') : undefined} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Ficha v={v} onEditar={dueno ? () => setDialogo('ficha') : undefined} />
             {dueno ? <Clientes v={v} onCambiar={setDialogo} /> : <Anotaciones vehiculoId={v.id} notas={v.notas} />}
@@ -85,6 +92,7 @@ function Detalle() {
           )}
 
           {/* Se montan solo al abrirse: cada vez empiezan con valores frescos. */}
+          {dialogo === 'publicacion' && <DialogoPublicacion v={v} onCambio={cerrar} />}
           {dialogo === 'gasto' && <DialogoGasto vehiculo={v} abierto onCambio={cerrar} />}
           {dialogo === 'a-la-venta' && <DialogoALaVenta vehiculo={v} abierto onCambio={cerrar} />}
           {dialogo === 'venta' && <DialogoVenta vehiculo={v} abierto onCambio={cerrar} />}
@@ -104,68 +112,65 @@ function Detalle() {
 function Encabezado({ v, dueno, onAccion }: { v: DetalleVehiculo; dueno: boolean; onAccion: (d: Dialogo) => void }) {
   const regresar = useRegresarAPreparacion(v.id)
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-      <Galeria v={v} />
-      <div className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{nombreVehiculo(v)}</h1>
-            <EtiquetaFase fase={v.fase} />
-            {v.modalidad === 'consignacion' && <EtiquetaConsignacion />}
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[v.id, v.placa || 'Sin placa', v.carroceria, v.ficha.color].join(', ')}
-          </p>
-          {v.fase === 'disponible' && (
-            <a
-              href={`/carro/${v.id.toLowerCase()}`}
-              target="_blank"
-              rel="noopener"
-              className="mt-1 inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
-            >
-              Ver en el catálogo
-              <ExternalLink className="size-3.5" aria-hidden />
-            </a>
-          )}
-          {regresar.error && (
-            <p role="alert" className="mt-1 text-xs font-medium text-bad-text">
-              {mensajeDeError(regresar.error)}
-            </p>
-          )}
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:pb-2">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="ancha text-2xl font-light sm:text-3xl">{nombreVehiculo(v)}</h1>
+          <EtiquetaFase fase={v.fase} />
+          {v.modalidad === 'consignacion' && <EtiquetaConsignacion />}
         </div>
-        {dueno && (
-          <div className="flex flex-wrap gap-2">
-            {v.fase === 'preparacion' && (
-              <Button className="h-9" onClick={() => onAccion('a-la-venta')}>
-                Poner a la venta
-              </Button>
-            )}
-            {v.fase === 'disponible' && (
-              <>
-                <Button variant="outline" className="h-9" disabled={regresar.isPending} onClick={() => regresar.mutate(undefined)}>
-                  Regresar a preparación
-                </Button>
-                <Button variant="outline" className="h-9" onClick={() => onAccion('a-la-venta')}>
-                  Cambiar precio
-                </Button>
-                <Button className="h-9" onClick={() => onAccion('venta')}>
-                  Registrar venta
-                </Button>
-              </>
-            )}
-            {v.fase === 'vendido' && (
-              <>
-                <Button variant="outline" className="h-9" onClick={() => onAccion('anular-venta')}>
-                  Anular venta
-                </Button>
-                <Button variant="outline" className="h-9" onClick={() => onAccion('venta')}>
-                  Corregir venta
-                </Button>
-              </>
-            )}
-          </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {[v.id, v.placa || 'Sin placa', v.carroceria, v.ficha.color].join(', ')}
+        </p>
+        {v.fase === 'disponible' && (
+          <a
+            href={`/carro/${v.id.toLowerCase()}`}
+            target="_blank"
+            rel="noopener"
+            className="mt-1 inline-flex items-center gap-1 text-sm text-acento underline-offset-4 hover:underline"
+          >
+            Ver en el catálogo
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        )}
+        {regresar.error && (
+          <p role="alert" className="mt-1 text-xs font-medium text-bad-text">
+            {mensajeDeError(regresar.error)}
+          </p>
         )}
       </div>
+      {dueno && (
+        <div className="flex flex-wrap gap-2">
+          {v.fase === 'preparacion' && (
+            <Button className="h-9" onClick={() => onAccion('a-la-venta')}>
+              Poner a la venta
+            </Button>
+          )}
+          {v.fase === 'disponible' && (
+            <>
+              <Button variant="outline" className="h-9" disabled={regresar.isPending} onClick={() => regresar.mutate(undefined)}>
+                Regresar a preparación
+              </Button>
+              <Button variant="outline" className="h-9" onClick={() => onAccion('a-la-venta')}>
+                Cambiar precio
+              </Button>
+              <Button className="h-9" onClick={() => onAccion('venta')}>
+                Registrar venta
+              </Button>
+            </>
+          )}
+          {v.fase === 'vendido' && (
+            <>
+              <Button variant="outline" className="h-9" onClick={() => onAccion('anular-venta')}>
+                Anular venta
+              </Button>
+              <Button variant="outline" className="h-9" onClick={() => onAccion('venta')}>
+                Corregir venta
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -189,7 +194,7 @@ function Celda({ etiqueta, children, nota }: { etiqueta: string; children: React
   return (
     <div className="min-w-0 bg-card px-4 py-4 sm:px-5">
       <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-      <dd className="mt-1 text-xl font-semibold">{children}</dd>
+      <dd className="ancha mt-1 text-[clamp(0.9rem,4.6vw,1.125rem)] leading-relaxed font-light sm:text-xl">{children}</dd>
       {nota && <dd className="mt-0.5 text-xs text-muted-foreground">{nota}</dd>}
     </div>
   )
@@ -223,7 +228,7 @@ function Cuentas({ v }: { v: DetalleVehiculo }) {
         Cuentas del vehículo
       </h2>
       {/* gap-px sobre fondo de borde: líneas finas entre celdas en cualquier número de columnas */}
-      <dl className="grid grid-cols-2 gap-px lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
+      <dl className="grid grid-cols-2 gap-px @4xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.3fr)]">
         <Celda etiqueta={v.modalidad === 'consignacion' ? 'Acordado con el dueño' : 'Compra'} nota={fmtFecha(v.fechaCompra)}>
           {fmtQ(v.precioCompra)}
         </Celda>
@@ -242,11 +247,11 @@ function Cuentas({ v }: { v: DetalleVehiculo }) {
             {v.precioPedido === null ? <span className="text-subtle-foreground">—</span> : fmtQ(v.precioPedido)}
           </Celda>
         )}
-        <div className="col-span-2 min-w-0 bg-card px-4 py-4 sm:px-5 lg:col-span-1 lg:bg-neutral-50">
+        <div className="col-span-2 min-w-0 bg-card px-4 py-4 sm:px-5 @4xl:col-span-1 @4xl:bg-accent/50">
           {v.ganancia !== null ? (
             <>
               <dt className="text-sm text-muted-foreground">{v.ganancia < 0 ? 'Pérdida' : 'Ganancia'}</dt>
-              <dd className={cn('mt-1 text-kpi-sm font-semibold', v.ganancia < 0 && 'text-bad-text')}>
+              <dd className={cn('ancha mt-1 text-kpi-sm font-light', v.ganancia < 0 && 'text-bad-text')}>
                 {fmtQ(Math.abs(v.ganancia))}
               </dd>
               <dd className="mt-0.5 text-xs text-muted-foreground">Venta menos costo total</dd>
@@ -254,7 +259,7 @@ function Cuentas({ v }: { v: DetalleVehiculo }) {
           ) : (
             <>
               <dt className="text-sm text-muted-foreground">Ganancia esperada</dt>
-              <dd className={cn('mt-1 text-kpi-sm font-semibold', proyectada !== null && proyectada < 0 && 'text-bad-text')}>
+              <dd className={cn('ancha mt-1 text-kpi-sm font-light', proyectada !== null && proyectada < 0 && 'text-bad-text')}>
                 {proyectada === null ? <span className="text-subtle-foreground">—</span> : fmtQ(proyectada)}
               </dd>
               <dd className="mt-0.5 text-xs text-muted-foreground">
@@ -285,24 +290,24 @@ function Paso({
 }) {
   const hecho = estado === 'hecho'
   return (
-    <li className="relative min-w-0 pl-9 sm:pl-0">
-      <div className="flex items-center gap-3 max-sm:absolute max-sm:top-0 max-sm:left-0">
+    <li className="relative min-w-0 pl-9 @2xl:pl-0">
+      <div className="flex items-center gap-3 @max-2xl:absolute @max-2xl:top-0 @max-2xl:left-0">
         <span
           aria-hidden
           className={cn(
             'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-            hecho && 'bg-brand-600 text-white dark:bg-brand-400 dark:text-primary-foreground',
-            estado === 'actual' && 'border-2 border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300',
+            hecho && 'bg-primary text-primary-foreground',
+            estado === 'actual' && 'border-2 border-acento text-acento',
             estado === 'pendiente' && 'border border-border-strong text-muted-foreground',
           )}
         >
           {n}
         </span>
-        <span aria-hidden className={cn('h-px flex-1 max-sm:hidden', hecho ? 'bg-brand-600 dark:bg-brand-400' : 'bg-border')} />
+        <span aria-hidden className={cn('h-px flex-1 @max-2xl:hidden', hecho ? 'bg-primary' : 'bg-border')} />
       </div>
-      <h3 className={cn('text-sm font-semibold sm:mt-3', estado === 'pendiente' && 'text-muted-foreground')}>
+      <h3 className={cn('text-sm font-semibold @2xl:mt-3', estado === 'pendiente' && 'text-muted-foreground')}>
         {titulo}
-        {estado === 'actual' && <span className="font-normal text-brand-700 dark:text-brand-300">, en curso</span>}
+        {estado === 'actual' && <span className="font-normal text-acento">, en curso</span>}
         {estado === 'pendiente' && <span className="font-normal">, pendiente</span>}
       </h3>
       <div className="mt-1 text-sm text-muted-foreground">{children}</div>
@@ -326,7 +331,7 @@ function Recorrido({ v, dueno }: { v: DetalleVehiculo; dueno: boolean }) {
 
   return (
     <Panel titulo="Recorrido" descripcion={v.modalidad === 'consignacion' ? 'Desde que ingresó hasta que se vende.' : 'Desde que se compró hasta que se vende.'}>
-      <ol className="grid gap-5 sm:grid-cols-4 sm:gap-3">
+      <ol className="grid gap-5 @2xl:grid-cols-4 @2xl:gap-3">
         <Paso n={1} titulo={v.modalidad === 'consignacion' ? 'Ingreso en consignación' : 'Compra'} estado="hecho">
           <p>{fmtFecha(v.fechaCompra)}</p>
           {dueno && <p>{fmtQ(v.precioCompra)}</p>}
@@ -372,16 +377,21 @@ function Ficha({ v, onEditar }: { v: DetalleVehiculo; onEditar?: () => void }) {
   const sinDato = (t: string) => t || <span className="text-subtle-foreground">Sin registrar</span>
   const filas: [string, ReactNode][] = [
     ['Marca', v.marca],
-    ['Modelo', v.modelo],
+    ['Línea', v.modelo],
+    ['Versión', sinDato(v.version)],
     ['Año', v.anio],
-    ['Color', v.ficha.color],
-    ['Combustible', v.ficha.combustible],
-    ['Caja', v.ficha.transmision],
-    ['Motor', sinDato(v.ficha.motor)],
-    ['Kilometraje', `${fmtEntero(v.ficha.kilometraje)} km`],
     ['Carrocería', v.carroceria],
+    ['Color', v.ficha.color],
+    ['Motor', sinDato(v.ficha.motor)],
+    ['Cilindros', sinDato(v.ficha.cilindros ? String(v.ficha.cilindros) : '')],
+    ['Caja', `${v.ficha.transmision}${v.ficha.cuatroPorCuatro ? ' 4x4' : ''}`],
+    ['Combustible', v.ficha.combustible],
+    ['Kilometraje', v.ficha.kilometraje === null ? sinDato('') : `${fmtEntero(v.ficha.kilometraje)} km`],
+    ['Puertas', sinDato(v.ficha.puertas ? String(v.ficha.puertas) : '')],
+    ['Asientos', sinDato(v.ficha.asientos ? String(v.ficha.asientos) : '')],
+    ['Uso', sinDato(v.ficha.uso)],
     ['Placa', sinDato(v.placa)],
-    ['VIN', <span className="font-mono text-[13px] tracking-wide">{sinDato(v.ficha.vin)}</span>],
+    ['VIN', <span className="tracking-wide">{sinDato(v.ficha.vin)}</span>],
     ['Número de motor', sinDato(v.ficha.numeroMotor)],
     ['Modalidad', etiquetaModalidad(v.modalidad)],
   ]
@@ -405,11 +415,6 @@ function Ficha({ v, onEditar }: { v: DetalleVehiculo; onEditar?: () => void }) {
           </div>
         ))}
       </dl>
-      {v.ficha.descripcion ? (
-        <p className="mt-3 max-w-prose text-sm">{v.ficha.descripcion}</p>
-      ) : (
-        <p className="mt-3 text-sm text-subtle-foreground">Sin descripción para el catálogo.</p>
-      )}
     </Panel>
   )
 }

@@ -1,0 +1,5 @@
+# Los archivos de /assets cambian de nombre cuando cambian de contenido: el navegador los puede guardar para siempre.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/modelo/*
+  Cache-Control: public, max-age=2592000

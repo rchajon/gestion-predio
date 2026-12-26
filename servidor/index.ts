@@ -4,7 +4,7 @@
  */
 import { consultar, descargar } from './base.ts'
 import { ErrorApi } from './errores.ts'
-import { esImagen, guardarArchivo, leerArchivo } from './archivos.ts'
+import { borrarArchivos, esImagen, guardarArchivo, guardarPar, leerArchivo, liberarEspacio, parDeFotos, parDeVueltas } from './archivos.ts'
 import { leerCatalogo, paginaConVistaPrevia, publicarCatalogo } from './catalogo.ts'
 import { preparar } from './validar.ts'
 
@@ -15,6 +15,8 @@ export interface Entorno {
   BASE_LOCAL?: string
   /** Fotos y catálogo publicado (Cloudflare KV). */
   ARCHIVOS: KVNamespace
+  /** Cuántos MB pueden ocupar las fotos antes de quitar las de carros vendidos. */
+  MB_FOTOS: number
   ASSETS: Fetcher
 }
 
@@ -26,13 +28,15 @@ const OPERACIONES: Record<string, { publica?: boolean }> = {
   yo: {}, cambiar_clave: {},
   resumen: {}, meses_reporte: {}, reporte_mes: {}, reporte_inventario: {},
   inventario: {}, vehiculo: {},
-  registrar_compra: {}, actualizar_ficha: { publica: true }, a_la_venta: { publica: true }, a_preparacion: { publica: true },
+  registrar_compra: {}, actualizar_ficha: { publica: true }, guardar_publicacion: { publica: true }, a_la_venta: { publica: true }, a_preparacion: { publica: true },
   registrar_venta: { publica: true }, corregir_venta: { publica: true }, anular_venta: { publica: true },
   agregar_gasto: {}, anular_gasto: {}, asignar_cliente: {},
   clientes: {}, buscar_clientes: {}, cliente: {}, guardar_cliente: {},
   portada: { publica: true },
-  ajustes: {}, guardar_ajustes: { publica: true }, vendedores: {}, guardar_usuario: {},
+  ajustes: {}, guardar_ajustes: { publica: true }, vendedores: {}, guardar_usuario: { publica: true }, importar: { publica: true },
 }
+/** Lo normal son unos cientos de letras; una lista de Excel trae varios carros en una sola petición. */
+const LARGO_MAXIMO: Record<string, number> = { importar: 400_000 }
 
 /** Ejecuta una función de la base con la sesión de quien pide. */
 const llamar = (env: Entorno, funcion: string, sesion: string, datos: unknown) =>
@@ -50,11 +54,12 @@ export default {
     }
   },
 
-  /** Cada madrugada (ver wrangler.jsonc): pone al día los datos de ejemplo, guarda una copia de la base y vuelve a publicar el catálogo, que oculta los vendidos de hace días. */
+  /** Cada madrugada (ver wrangler.jsonc): pone al día los datos de ejemplo, guarda una copia de la base, libera espacio si hace falta y vuelve a publicar el catálogo, que oculta los vendidos de hace días. */
   async scheduled(_evento, env, ctx): Promise<void> {
     await consultar(env, 'select app.avanzar_ejemplo()::text', [])
     const dia = new Date(Date.now() - 6 * 3_600_000).toISOString().slice(0, 10)
     await env.ARCHIVOS.put(`copia/${dia}.json`, await descargar(env, 'select app.copia()::text'), { expirationTtl: 14 * 24 * 60 * 60 })
+    await liberarEspacio(env)
     ctx.waitUntil(publicarCatalogo(env))
   },
 } satisfies ExportedHandler<Entorno>
@@ -107,7 +112,7 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
     const imagen = await esImagen(await req.arrayBuffer())
     // Primero la base, que revisa la sesión y el máximo de fotos; después el archivo.
     const foto = crypto.randomUUID()
-    await llamar(env, 'agregar_foto', sesion, { id, foto })
+    await llamar(env, 'agregar_foto', sesion, { id, foto, peso: imagen.datos.byteLength })
     try {
       await guardarArchivo(env, `carro/${foto}`, imagen)
     } catch (error) {
@@ -116,10 +121,30 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
     }
     return json({ id: foto })
   }
-  if (operacion === 'quitar_foto') {
-    const r = JSON.parse(await llamar(env, 'quitar_foto', sesion, await cuerpo(req))) as { foto: string | null }
-    if (r.foto) ctx.waitUntil(env.ARCHIVOS.delete(`carro/${r.foto}`))
-    ctx.waitUntil(publicarCatalogo(env))
+  if (operacion === 'subir-noche' || operacion === 'subir-vuelta') {
+    // Aquí primero van los archivos: mientras la base no los conozca, el público sigue viendo lo de antes.
+    const { visita } = JSON.parse(await llamar(env, 'yo', sesion, {})) as { visita: boolean }
+    if (visita) throw new ErrorApi(403, 'Estás de visita: puedes recorrer todo, pero no se guardan cambios.')
+    const datos = await req.arrayBuffer()
+    const nuevo = crypto.randomUUID()
+    const par = operacion === 'subir-noche' ? await parDeFotos(datos) : parDeVueltas(datos)
+    await guardarPar(env, nuevo, par)
+    try {
+      const pedido = operacion === 'subir-noche' ? { foto: id, noche: nuevo } : { id, vuelta: nuevo }
+      const { sobran } = JSON.parse(await llamar(env, operacion.replace('subir-', 'poner_'), sesion, { ...pedido, peso: datos.byteLength })) as { sobran: string[] }
+      // Lo que se reemplazó se borra cuando el catálogo ya enseña lo nuevo. Si no había nada, publica el panel al terminar.
+      if (sobran.length) ctx.waitUntil(publicarCatalogo(env).then(() => borrarArchivos(env, sobran)))
+    } catch (error) {
+      ctx.waitUntil(borrarArchivos(env, [nuevo, `${nuevo}-m`]))
+      throw error
+    }
+    return json({ id: nuevo })
+  }
+  if (operacion === 'quitar_foto' || operacion === 'quitar_noche' || operacion === 'quitar_vuelta') {
+    const funcion = operacion === 'quitar_foto' ? operacion : operacion.replace('quitar', 'poner')
+    const { id, foto } = await cuerpo(req)
+    const { sobran } = JSON.parse(await llamar(env, funcion, sesion, { id, foto })) as { sobran: string[] }
+    ctx.waitUntil(publicarCatalogo(env).then(() => borrarArchivos(env, sobran)))
     return json({ ok: true })
   }
   if (operacion === 'agregar_nota') {
@@ -145,16 +170,16 @@ async function api(req: Request, url: URL, env: Entorno, ctx: ExecutionContext, 
 
   const definida = Object.hasOwn(OPERACIONES, operacion) ? OPERACIONES[operacion] : undefined
   if (!definida) throw new ErrorApi(404, 'Esa operación no existe.')
-  const r = await llamar(env, operacion, sesion, preparar(operacion, await cuerpo(req)))
+  const r = await llamar(env, operacion, sesion, preparar(operacion, await cuerpo(req, LARGO_MAXIMO[operacion])))
   if (definida.publica) ctx.waitUntil(publicarCatalogo(env))
   return json(r)
 }
 
 // ------------------------------------------------------------------ Piezas
 
-async function cuerpo(req: Request): Promise<Record<string, unknown>> {
+async function cuerpo(req: Request, maximo = 20_000): Promise<Record<string, unknown>> {
   const texto = await req.text()
-  if (texto.length > 20_000) throw new ErrorApi(413, 'Son demasiados datos en una sola petición.')
+  if (texto.length > maximo) throw new ErrorApi(413, 'Son demasiados datos en una sola petición.')
   try {
     const datos: unknown = JSON.parse(texto || '{}')
     if (datos && typeof datos === 'object' && !Array.isArray(datos)) return datos as Record<string, unknown>

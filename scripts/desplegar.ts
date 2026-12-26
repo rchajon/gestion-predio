@@ -6,12 +6,14 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { RAIZ } from './conexion.ts'
-import { cargarEjemplo, clavesNuevas, DUENO } from './ejemplo.ts'
-import { prepararBase, preguntar } from './preparar.ts'
+import { cargarEjemplo, clavesNuevas, DUENO, preguntarVisitas } from './ejemplo.ts'
+import { subirFotos } from './fotos.ts'
+import { crearAcceso, prepararBase, preguntar } from './preparar.ts'
 
 const TEMPORAL = path.join(RAIZ, '.wrangler')
 const SECRETOS = path.join(TEMPORAL, 'secretos.json')
 const SALIDA = path.join(TEMPORAL, 'salida.ndjson')
+const AJUSTES = path.join(RAIZ, 'wrangler.jsonc')
 
 function wrangler(argumentos: string[], callado = false) {
   return spawnSync(process.execPath, [path.join(RAIZ, 'node_modules/wrangler/bin/wrangler.js'), ...argumentos], {
@@ -28,12 +30,16 @@ function terminar(mensaje: string): never {
 
 console.log('\n1 de 3. Base de datos')
 const base = await prepararBase()
+await crearAcceso(base)
+let muestra: { clave: string } | null = null
 const [[usuarios]] = await base.consultar('select count(*) from app.usuarios')
 if (usuarios === '0') {
-  const respuesta = await preguntar('¿Cargar el predio inventado, para enseñar el sistema? (s/n): ')
+  const respuesta = await preguntar('¿Cargar los carros de muestra, para enseñar el sistema? Para empezar a trabajar de verdad, responde n. (s/n): ')
   if (/^s/i.test(respuesta)) {
+    const visitas = await preguntarVisitas()
     const claves = clavesNuevas()
-    await cargarEjemplo(base, claves)
+    await cargarEjemplo(base, claves, visitas)
+    muestra = { clave: claves.dueno }
     appendFileSync(path.join(RAIZ, '.env'), `# Tu cuenta en la demostración, con permiso de guardar: ${DUENO.correo} / ${claves.dueno}\n`)
     console.log(`Datos cargados. Tu cuenta con permiso de guardar: ${DUENO.correo}, clave ${claves.dueno} (también quedó en .env).`)
   } else console.log('La base queda vacía. Al terminar corre `npm run dueno` para crear la primera cuenta.')
@@ -48,8 +54,15 @@ console.log('Conectada.')
 console.log('\n3 de 3. Publicación')
 rmSync(SALIDA, { force: true })
 writeFileSync(SECRETOS, JSON.stringify({ BASE: process.env.BASE }))
+const ajustes = readFileSync(AJUSTES, 'utf8')
 const publicado = wrangler(['deploy', '--secrets-file', SECRETOS])
 rmSync(SECRETOS, { force: true })
+// Al crear el almacén de fotos, wrangler anota su `id` y le cambia el formato a todo el archivo. Se deja como estaba, con el `id` puesto.
+const almacen = /"binding": "ARCHIVOS",\s*"id": "(\w+)"/.exec(readFileSync(AJUSTES, 'utf8'))?.[1]
+if (almacen && !ajustes.includes(almacen)) {
+  const anotado = ajustes.replace('"binding": "ARCHIVOS"', `"binding": "ARCHIVOS", "id": "${almacen}"`)
+  if (anotado !== ajustes) writeFileSync(AJUSTES, anotado)
+}
 if (!publicado) terminar('No se publicó. Lee el mensaje de arriba, corrígelo y vuelve a correr `npm run desplegar`.')
 
 /** La dirección pública, que wrangler deja escrita en su archivo de salida. */
@@ -71,5 +84,9 @@ let responde = false
 for (let i = 0; i < 20 && !responde; i++) {
   responde = await fetch(`${sitio}/api/catalogo`).then((r) => r.ok, () => false)
   if (!responde) await new Promise((r) => setTimeout(r, 3000))
+}
+if (responde && muestra) {
+  console.log('\nSubiendo las fotos de muestra…')
+  await subirFotos(sitio, DUENO.correo, muestra.clave).catch((e: Error) => console.error(`${e.message}\nEl resto quedó bien. Para intentarlo otra vez: npm run fotos ${sitio}`))
 }
 console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y ábrela; si sigue igual, revisa \`npx wrangler tail\`.`)

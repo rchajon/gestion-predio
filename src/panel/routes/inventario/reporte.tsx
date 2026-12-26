@@ -55,7 +55,7 @@ function ReporteInventario() {
       </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Reporte de inventario</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Reporte de inventario</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Al descargar, elige «Guardar como PDF» en la ventana de impresión.
           </p>
@@ -156,9 +156,9 @@ function HojaInventario({ data }: { data: ReporteInventarioData }) {
                     <li key={d.etiqueta} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 text-sm">
                       <span className={cn('truncate', d.alerta && d.unidades > 0 && 'font-medium text-bad-text')}>{d.etiqueta}</span>
                       <span className="font-medium">{autos(d.unidades)}</span>
-                      <span aria-hidden className="col-span-2 block h-1.5 rounded-xs bg-muted">
+                      <span aria-hidden className="col-span-2 block h-1.5 rounded-full bg-muted">
                         <span
-                          className={cn('block h-full rounded-xs', d.alerta ? 'bg-bad-text' : 'bg-brand-600 dark:bg-brand-400')}
+                          className={cn('block h-full rounded-full', d.alerta ? 'bg-bad-text' : 'bg-series-1')}
                           style={{ width: `${(d.unidades / max) * 100}%` }}
                         />
                       </span>
@@ -206,7 +206,7 @@ function filaTabla(f: FilaReporteInventario) {
   return [
     <span key="a" className="block">
       <span className="font-medium">{f.nombre}</span>
-      {f.modalidad === 'consignacion' && <span className="ml-1.5 text-xs text-brand-800 dark:text-brand-300">consignación</span>}
+      {f.modalidad === 'consignacion' && <span className="ml-1.5 text-xs text-acento">consignación</span>}
       <span className="block text-xs text-muted-foreground">{f.detalle}</span>
     </span>,
     <span key="d" className={cn(atrasado && 'font-semibold text-bad-text')}>

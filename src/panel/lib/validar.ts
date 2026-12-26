@@ -89,6 +89,60 @@ export function validarVin(entrada: string): Resultado {
   return ok(v)
 }
 
+/** Enlace de un video de TikTok, sin lo que la aplicación le agrega para saber quién lo compartió. */
+export function validarVideo(entrada: string): Resultado {
+  const t = entrada.trim()
+  if (!t) return ok('')
+  const url = URL.parse(/^https?:\/\//i.test(t) ? t : `https://${t}`)
+  if (!url || !/(^|\.)tiktok\.com$/.test(url.hostname) || url.pathname.length < 3) return error('Pega el enlace que da TikTok en «Compartir».')
+  return ok(`https://${url.hostname}${url.pathname.replace(/\/$/, '')}`)
+}
+
+export type Red = 'facebook' | 'instagram' | 'youtube'
+
+/** Qué parte de la dirección es la cuenta. El enlace de una sola publicación no sirve: lleva a un video, no al predio. */
+const CUENTAS: Record<Red, { nombre: string; sitios: string[]; cuenta: RegExp }> = {
+  facebook: { nombre: 'Facebook', sitios: ['facebook.com', 'fb.com'], cuenta: /^\/(?!(?:watch|reel|events|groups|marketplace|login|share\/[a-z])\/)(?:(?:share|people|pages|p)\/\S+|[\w.-]+(?=\/|$))/ },
+  instagram: { nombre: 'Instagram', sitios: ['instagram.com'], cuenta: /^\/(?!(?:p|tv|reels?|stories|explore|accounts)\/)[\w.]+(?=\/|$)/ },
+  youtube: { nombre: 'YouTube', sitios: ['youtube.com'], cuenta: /^\/(?:@[\w.-]+|(?:channel|c|user)\/[\w.-]+)/ },
+}
+
+/** La cuenta del predio en una red: el enlace que da la aplicación o solo su nombre. Se guarda la dirección completa. */
+export function validarRed(red: Red, entrada: string): Resultado {
+  const t = entrada.trim()
+  if (!t) return ok('')
+  const { nombre, sitios, cuenta } = CUENTAS[red]
+  const solo = /^@?([\w.-]{2,60})$/.exec(t)?.[1]
+  const enlace = solo && !solo.endsWith('.com') ? `${sitios[0]}/${red === 'youtube' ? '@' : ''}${solo}` : t.replace(/^https?:\/\//i, '')
+  const url = URL.parse(`https://${enlace}`)
+  const camino = url && sitios.includes(url.hostname.replace(/^(www|m|web|[a-z]{2}-[a-z]{2})\./, '')) ? cuenta.exec(url.pathname)?.[0].replace(/\/$/, '') : undefined
+  // Una página de Facebook sin nombre propio se reconoce solo por su número.
+  const numero = camino === '/profile.php' && /^\d+$/.exec(url!.searchParams.get('id') ?? '')?.[0]
+  if (!camino || (camino === '/profile.php' && !numero)) return error(`Pega el enlace de la cuenta de ${nombre}, no el de una publicación.`)
+  return ok(`https://www.${sitios[0]}${camino}${numero ? `?id=${numero}` : ''}`)
+}
+
+/** El punto del predio en el mapa, como lo da «Compartir» en Google Maps o en Waze. */
+export function validarMapa(entrada: string): Resultado {
+  const t = entrada.trim()
+  if (!t) return ok('')
+  const url = URL.parse(/^https?:\/\//i.test(t) ? t : `https://${t}`)
+  const maps = url && (/^maps\.(app\.goo\.gl|google\.[a-z.]+)$/.test(url.hostname) || (/^(www\.)?google\.[a-z.]+$|^goo\.gl$/.test(url.hostname) && url.pathname.startsWith('/maps')))
+  if (!url || !(maps || /^(www\.|ul\.)?waze\.com$/.test(url.hostname)) || url.pathname.length < 2) return error('Pega el enlace que da Google Maps o Waze en «Compartir».')
+  return ok(url.href.replace(/^http:/, 'https:'))
+}
+
+/** Los números cortos de la ficha y hasta dónde llegan. Son los mismos límites de la base. */
+export const NUMEROS = { cilindros: 16, puertas: 9, asientos: 60 } as const
+export type Numero = keyof typeof NUMEROS
+
+/** null si no se sabe; undefined si lo que se escribió no puede ser. */
+export function leerNumero(campo: Numero, entrada: unknown): number | null | undefined {
+  if (entrada === null || entrada === undefined || entrada === '') return null
+  const n = Number(entrada)
+  return Number.isInteger(n) && n >= 1 && n <= NUMEROS[campo] ? n : undefined
+}
+
 // ------------------------------------------------------------------ Cliente completo
 
 export interface DatosCliente {

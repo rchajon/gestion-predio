@@ -61,7 +61,7 @@ function Inventario() {
     <>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Inventario</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Inventario</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {dueno
               ? 'Cada vehículo con lo que costó, lo que se le ha gastado y lo que dejó al venderse.'
@@ -105,7 +105,7 @@ function Inventario() {
               className={cn(
                 'shrink-0 border-b-2 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
                 activa
-                  ? 'border-primary text-foreground'
+                  ? 'border-acento text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
@@ -133,11 +133,19 @@ function Inventario() {
         <ErrorCarga onReintentar={() => void refetch()} />
       ) : data.total === 0 ? (
         <SinDatos>
-          {filtros.q
-            ? `Ningún vehículo coincide con “${filtros.q}”. Revisa la búsqueda o cambia de pestaña.`
-            : data.conteos.todos === 0 && dueno
-              ? 'Todavía no hay vehículos. Empieza con «Registrar ingreso».'
-              : 'No hay vehículos en esta pestaña.'}
+          {filtros.q ? (
+            `Ningún vehículo coincide con “${filtros.q}”. Revisa la búsqueda o cambia de pestaña.`
+          ) : data.conteos.todos === 0 && dueno ? (
+            <>
+              Todavía no hay vehículos. Empieza con «Registrar ingreso» o{' '}
+              <Link to="/ajustes" className="font-medium text-acento underline underline-offset-4">
+                trae tu lista de Excel
+              </Link>
+              .
+            </>
+          ) : (
+            'No hay vehículos en esta pestaña.'
+          )}
         </SinDatos>
       ) : (
         <div aria-busy={isPlaceholderData} className={cn('transition-opacity', isPlaceholderData && 'opacity-60')}>
@@ -309,7 +317,7 @@ function SelectorVista({ vista }: { vista: Vista }) {
       <span className="text-xs text-muted-foreground" id="etiqueta-vista">
         Ver como
       </span>
-      <div role="group" aria-labelledby="etiqueta-vista" className="inline-flex h-9 rounded-sm border bg-card p-0.5">
+      <div role="group" aria-labelledby="etiqueta-vista" className="inline-flex h-10 rounded-full border border-neutral-300 p-[3px]">
         {opciones.map(({ valor, etiqueta, Icono }) => (
           <Link
             key={valor}
@@ -319,8 +327,8 @@ function SelectorVista({ vista }: { vista: Vista }) {
             replace
             aria-current={vista === valor ? 'true' : undefined}
             className={cn(
-              'inline-flex flex-1 items-center justify-center gap-1.5 rounded-xs px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              vista === valor ? 'bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100' : 'text-muted-foreground hover:text-foreground',
+              'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              vista === valor ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <Icono className="size-4" aria-hidden />
@@ -350,18 +358,18 @@ function Tarjetas({ filas, dueno }: { filas: Vehiculo[]; dueno: boolean }) {
               <FotoVehiculo foto={f.portada} carroceria={f.carroceria} nombre={nombre} className="aspect-[16/10] border-b" />
               <div className="flex flex-1 flex-col px-4 pt-3 pb-4">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="min-w-0 text-base font-semibold text-foreground group-hover:text-primary">{nombre}</h2>
+                  <h2 className="ancha min-w-0 text-base font-normal text-foreground group-hover:text-acento">{nombre}</h2>
                   <EtiquetaFase fase={f.fase} className="mt-0.5" />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {[f.placa || 'Sin placa', f.ficha.color, `${fmtEntero(f.ficha.kilometraje)} km`].join(', ')}
+                  {[f.placa || 'Sin placa', f.ficha.color, ...(f.ficha.kilometraje === null ? [] : [`${fmtEntero(f.ficha.kilometraje)} km`])].join(', ')}
                 </p>
                 {f.modalidad === 'consignacion' && <EtiquetaConsignacion className="mt-2 self-start" />}
 
-                <dl className="mt-auto grid grid-cols-2 gap-3 pt-4">
+                <dl className="mt-auto flex justify-between gap-3 pt-4">
                   <div>
                     <dt className="text-xs text-muted-foreground">{f.venta ? 'Vendido en' : 'Precio'}</dt>
-                    <dd className="mt-0.5 text-lg font-semibold">
+                    <dd className="ancha mt-0.5 text-lg font-normal">
                       {precio !== null ? fmtQ(precio) : <span className="text-sm font-normal text-subtle-foreground">Sin precio aún</span>}
                     </dd>
                   </div>
@@ -397,7 +405,7 @@ function Tarjetas({ filas, dueno }: { filas: Vehiculo[]; dueno: boolean }) {
 function Paginacion({ pagina, paginas, total, className }: { pagina: number; paginas: number; total: number; className?: string }) {
   const desde = (pagina - 1) * POR_PAGINA + 1
   const hasta = Math.min(pagina * POR_PAGINA, total)
-  const boton = 'inline-flex h-9 items-center gap-1 rounded-sm border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+  const boton = 'inline-flex h-9 items-center gap-1 rounded-full border border-neutral-300 px-3.5 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
   const inactivo = 'pointer-events-none opacity-50'
   return (
     <nav aria-label="Páginas" className={cn('flex flex-wrap items-center justify-between gap-3 px-4 py-3', className)}>

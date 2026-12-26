@@ -4,6 +4,7 @@ import { CircleUserRound, Moon, Sun } from 'lucide-react'
 import type { Sesion } from '@/api/endpoints'
 import { useYo } from '@/api/queries'
 import { Button } from '@/components/ui/button'
+import { Marca } from '@/components/marca'
 import { alternarTema, useTema } from '@/lib/tema'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; yo: Sesion }>()({
@@ -11,7 +12,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; yo: 
   notFoundComponent: () => (
     <div className="py-16 text-center">
       <p className="text-base font-semibold">Esta página no existe</p>
-      <Link to="/inventario" className="mt-2 inline-block text-sm text-primary underline-offset-4 hover:underline">
+      <Link to="/inventario" className="mt-2 inline-block text-sm text-acento underline-offset-4 hover:underline">
         Ir al inventario
       </Link>
     </div>
@@ -44,9 +45,9 @@ function Layout() {
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-stretch gap-x-5 px-4 sm:gap-x-8 lg:px-8">
           <Link
             to={dueno ? '/' : '/inventario'}
-            className="order-1 flex h-14 max-w-[55vw] items-center text-lg font-semibold tracking-tight text-foreground sm:max-w-60"
+            className="order-1 flex h-14 max-w-[55vw] items-center text-foreground sm:max-w-64"
           >
-            <span className="truncate">{yo.predio}</span>
+            <Marca nombre={yo.predio} className="truncate" />
           </Link>
           <nav aria-label="Secciones" className="order-3 flex h-11 w-full items-stretch gap-4 overflow-x-auto sm:order-2 sm:h-14 sm:w-auto sm:gap-6">
             {SECCIONES.filter((s) => dueno || !s.soloDueno).map((s) => (
@@ -54,10 +55,10 @@ function Layout() {
                 key={s.to}
                 to={s.to}
                 activeOptions={{ exact: s.exacto, includeSearch: false }}
-                className="-mb-px flex items-center border-b-2 whitespace-pre border-transparent text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:border-primary data-[status=active]:text-foreground"
+                className="-mb-px flex items-center border-b-2 whitespace-pre border-transparent text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:border-acento data-[status=active]:text-foreground"
               >
                 {s.etiqueta}
-                {'extra' in s && <span className="max-sm:hidden">{s.extra}</span>}
+                {'extra' in s && <span className="max-lg:hidden">{s.extra}</span>}
               </Link>
             ))}
           </nav>
@@ -78,7 +79,7 @@ function Layout() {
             <Button asChild variant="ghost" className="h-9 max-sm:size-10 max-sm:p-0">
               <Link to="/cuenta" title="Tu cuenta">
                 <CircleUserRound aria-hidden />
-                <span className="max-w-32 truncate max-md:sr-only">{yo.nombre}</span>
+                <span className="max-w-32 truncate max-lg:sr-only">{yo.nombre}</span>
               </Link>
             </Button>
           </div>
@@ -86,11 +87,11 @@ function Layout() {
       </header>
       {yo.visita ? (
         <p className="border-b bg-muted px-4 py-2 text-center text-xs text-muted-foreground print:hidden">
-          Estás de visita en un predio inventado. Recorre todo con confianza: los cambios no se guardan.
+          Estás de visita. Recorre todo con confianza: los cambios no se guardan.
         </p>
       ) : yo.ejemplo && (
         <p className="border-b bg-muted px-4 py-2 text-center text-xs text-muted-foreground print:hidden">
-          Datos de ejemplo: los carros, los clientes y las cifras son inventados.
+          Muestra: los carros a la venta y sus precios son los de TikTok. Los costos, las ventas y los clientes son inventados.
         </p>
       )}
 

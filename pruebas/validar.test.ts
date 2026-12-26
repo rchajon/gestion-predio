@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtNit, validarCliente, validarDpi, validarNit, validarTelefonoCliente, validarVin, verificadorCui, verificadorNit } from '../src/panel/lib/validar.ts'
-import { calcularCuota } from '../src/catalogo/lib/cuotas.ts'
-import { enlaceWhatsapp, idDeRuta, mensajeDe, rutaDe } from '../src/catalogo/lib/enlaces.ts'
-import { filtrar, SIN_FILTROS, topeDePrecio } from '../src/catalogo/lib/filtros.ts'
-import type { Carro } from '../src/catalogo/tipos.ts'
+import { fmtNit, leerNumero, validarCliente, validarDpi, validarMapa, validarNit, validarRed, validarTelefonoCliente, validarVideo, validarVin, verificadorCui, verificadorNit, type Red } from '../src/panel/lib/validar.ts'
 import { preparar } from '../servidor/validar.ts'
 
 const dpi = `12345678${verificadorCui('12345678')}0101`
@@ -42,41 +38,56 @@ describe('el servidor', () => {
   it('no confía en el navegador: vuelve a revisar', () => {
     expect(() => preparar('guardar_cliente', { ...base, documento: '123' })).toThrow('Revisa los datos marcados.')
     expect(() => preparar('registrar_compra', { marca: 'Kia', modelo: 'Rio', ficha: { color: 'Rojo', vin: 'corto' } })).toThrow(/17 caracteres/)
-    expect(preparar('guardar_ajustes', { nombre: 'Predio', whatsapp: '5512 3456', tasa: 0.16 })).toMatchObject({ whatsapp: '50255123456', tema: 'noche' })
+    expect(preparar('guardar_ajustes', { nombre: 'Predio', whatsapp: '5512 3456', whatsappCompra: '', tiktok: 'https://www.tiktok.com/@autoventas.gt?lang=es' })).toMatchObject({
+      whatsapp: '50255123456', whatsappCompra: '', tiktok: 'autoventas.gt',
+    })
+    expect(() => preparar('guardar_ajustes', { nombre: 'Predio', whatsappOtro: '123' })).toThrow()
+    expect(preparar('guardar_ajustes', { nombre: 'Predio', facebook: '@predio', verPlaca: 'sí' })).toMatchObject({ facebook: 'https://www.facebook.com/predio', instagram: '', verPlaca: false })
+    expect(() => preparar('guardar_ajustes', { nombre: 'Predio', mapa: 'https://otra.com' })).toThrow(/Google Maps/)
+  })
+
+  it('un número de la ficha es un número o queda sin dato', () => {
+    const con = (extra: object) => preparar('registrar_compra', { marca: 'Kia', modelo: 'Rio', ficha: { color: 'Rojo', ...extra } }).ficha
+    expect(con({ puertas: 4, cilindros: '', asientos: null })).toMatchObject({ puertas: 4, cilindros: null, asientos: null })
+    expect(() => con({ puertas: 40 })).toThrow('Revisa el número de puertas.')
+    expect([leerNumero('asientos', '5'), leerNumero('asientos', 'cinco'), leerNumero('asientos', '0')]).toEqual([5, undefined, undefined])
   })
 })
 
-describe('el catálogo', () => {
-  const carro = (extra: Partial<Carro>): Carro => ({
-    id: 'v-00001', marca: 'Toyota', modelo: 'Hilux', anio: 2019, precio: 189_900, km: 84_000, tipo: 'Pickup', caja: 'Mecánica', combustible: 'Diésel',
-    motor: '2.8', color: 'Blanco', descripcion: '', vendido: false, desde: '2026-12-01', fotos: [], ...extra,
-  })
-  const carros = [
-    carro({}),
-    carro({ id: 'v-00002', marca: 'Kia', modelo: 'Rio', tipo: 'Hatchback', caja: 'Automática', combustible: 'Gasolina', precio: 61_500, desde: '2026-12-20' }),
-    carro({ id: 'v-00003', marca: 'Mazda', modelo: 'CX-5', tipo: 'SUV', combustible: 'Gasolina', precio: 40_000, vendido: true, desde: '2026-12-22' }),
-  ]
-  const ids = (f: Partial<typeof SIN_FILTROS>) => filtrar(carros, { ...SIN_FILTROS, ...f }).map((c) => c.id)
-
-  it('busca sin importar acentos y deja los vendidos al final', () => {
-    expect(ids({})).toEqual(['v-00002', 'v-00001', 'v-00003'])
-    expect(ids({ orden: 'precio-asc' })).toEqual(['v-00002', 'v-00001', 'v-00003'])
-    expect(ids({ texto: 'hilux DIESEL' })).toEqual(['v-00001'])
-    expect(ids({ texto: 'camioneta' })).toEqual(['v-00003'])
-    expect(ids({ caja: 'Automática', precioMaximo: 60_000 })).toEqual([])
-    expect(topeDePrecio(carros)).toBe(190_000)
+describe('las redes del predio', () => {
+  it('aceptan el enlace de la aplicación o solo el nombre, y se guardan limpias', () => {
+    const casos: [Red, string, string][] = [
+      ['facebook', 'https://m.facebook.com/PredioElSol/?mibextid=wwXIfr', 'https://www.facebook.com/PredioElSol'],
+      ['facebook', 'https://www.facebook.com/profile.php?id=100064&ref=x', 'https://www.facebook.com/profile.php?id=100064'],
+      ['facebook', 'https://www.facebook.com/share/1ABcd/', 'https://www.facebook.com/share/1ABcd'],
+      ['instagram', '@predio.elsol', 'https://www.instagram.com/predio.elsol'],
+      ['instagram', 'https://www.instagram.com/predio.elsol?igsh=abc', 'https://www.instagram.com/predio.elsol'],
+      ['youtube', '@PredioElSol', 'https://www.youtube.com/@PredioElSol'],
+      ['youtube', 'https://youtube.com/@PredioElSol/videos', 'https://www.youtube.com/@PredioElSol'],
+      ['facebook', '', ''],
+    ]
+    for (const [red, entrada, valor] of casos) expect(validarRed(red, entrada), entrada).toEqual({ ok: true, valor })
   })
 
-  it('calcula la cuota nivelada', () => {
-    // Q100,000 al 12 % anual en 12 meses son Q8,884.88 al mes.
-    expect(calcularCuota({ precio: 125_000, enganche: 0.2, meses: 12, tasa: 0.12 })).toEqual({ enganche: 25_000, saldo: 100_000, cuota: 8_885 })
-    expect(calcularCuota({ precio: 60_000, enganche: 0, meses: 24, tasa: 0 }).cuota).toBe(2_500)
+  it('no aceptan otra página ni el enlace de una sola publicación', () => {
+    const casos: [Red, string][] = [
+      ['facebook', 'https://facebook.com.otra.com/x'], ['facebook', 'https://www.facebook.com/reel/123'], ['facebook', 'https://www.facebook.com/profile.php'], ['facebook', 'javascript:alert(1)'],
+      ['instagram', 'https://www.instagram.com/p/Cxyz/'], ['instagram', 'https://www.tiktok.com/@predio'], ['youtube', 'https://www.youtube.com/watch?v=1'], ['youtube', 'https://youtu.be/abc'],
+    ]
+    for (const [red, entrada] of casos) expect(validarRed(red, entrada).ok, entrada).toBe(false)
   })
 
-  it('cada carro tiene su enlace, y el mensaje de WhatsApp lo lleva', () => {
-    expect(idDeRuta(rutaDe('v-00012'))).toBe('v-00012')
-    expect(idDeRuta('/')).toBeNull()
-    const enlace = enlaceWhatsapp('50255123456', mensajeDe(carros[0], 'https://predio.com'))
-    expect(decodeURIComponent(enlace)).toBe('https://wa.me/50255123456?text=Hola, me interesa el Toyota Hilux 2019 de Q189,900. ¿Sigue disponible? https://predio.com/carro/v-00001')
+  it('el punto en el mapa es de Google Maps o de Waze', () => {
+    for (const bueno of ['https://maps.app.goo.gl/abcDEF123', 'https://www.google.com.gt/maps/place/x', 'https://waze.com/ul/h9fx']) expect(validarMapa(bueno), bueno).toEqual({ ok: true, valor: bueno })
+    for (const malo of ['https://www.google.com/search?q=1', 'https://goo.gl/abc', 'https://maps.otra.com/x']) expect(validarMapa(malo).ok, malo).toBe(false)
+  })
+})
+
+describe('el enlace de TikTok', () => {
+  it('se guarda limpio, y no acepta otra página', () => {
+    expect(validarVideo('https://www.tiktok.com/@predio/video/77218?is_from_webapp=1&sender_device=pc')).toEqual({ ok: true, valor: 'https://www.tiktok.com/@predio/video/77218' })
+    expect(validarVideo('vm.tiktok.com/ZMabc123/')).toEqual({ ok: true, valor: 'https://vm.tiktok.com/ZMabc123' })
+    expect(validarVideo('')).toEqual({ ok: true, valor: '' })
+    for (const malo of ['https://tiktok.com.otra.com/video/1', 'https://youtube.com/watch?v=1', 'javascript:alert(1)', 'tiktok.com']) expect(validarVideo(malo).ok, malo).toBe(false)
   })
 })

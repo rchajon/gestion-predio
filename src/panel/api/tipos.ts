@@ -3,8 +3,10 @@
  * Es liviano a propósito: se importa en el bundle inicial.
  */
 
-export type Carroceria = 'SUV' | 'Pickup' | 'Sedán' | 'Hatchback' | 'Microbús'
-export const CARROCERIAS: Carroceria[] = ['SUV', 'Pickup', 'Sedán', 'Hatchback', 'Microbús']
+import type { Revision } from '../../revision.ts'
+
+export type Carroceria = 'SUV' | 'Pickup' | 'Sedán' | 'Hatchback' | 'Deportivo' | 'Microbús'
+export const CARROCERIAS: Carroceria[] = ['SUV', 'Pickup', 'Sedán', 'Hatchback', 'Deportivo', 'Microbús']
 
 export type FormaPago = 'Contado' | 'Financiamiento' | 'Trade-in'
 export const FORMAS_PAGO: FormaPago[] = ['Contado', 'Financiamiento', 'Trade-in']
@@ -99,20 +101,51 @@ export const COLORES = ['Blanco', 'Negro', 'Gris', 'Plateado', 'Rojo', 'Azul', '
 export type Transmision = 'Mecánica' | 'Automática'
 export const TRANSMISIONES: Transmision[] = ['Mecánica', 'Automática']
 
+export type Uso = 'Particular' | 'Comercial'
+export const USOS: Uso[] = ['Particular', 'Comercial']
+
 export interface FichaTecnica {
   color: string
   combustible: Combustible
   transmision: Transmision
+  cuatroPorCuatro: boolean
   /** Como lo busca la gente: 2.8, 1.5 turbo */
   motor: string
-  /** Kilometraje actual (se actualiza con el tiempo) */
-  kilometraje: number
+  /** null si no se ha registrado */
+  cilindros: number | null
+  puertas: number | null
+  asientos: number | null
+  /** Como dice la tarjeta de circulación; vacío si no se ha registrado */
+  uso: Uso | ''
+  /** Lo que marca el tablero; null si no se sabe o no es confiable */
+  kilometraje: number | null
   /** Número de identificación vehicular (chasis), 17 caracteres */
   vin: string
   numeroMotor: string
-  /** Texto que se muestra en el catálogo público */
-  descripcion: string
 }
+
+/** Cómo se enseña el carro en el catálogo público. */
+export interface Publicacion {
+  descripcion: string
+  revision: Revision
+  /** Accesorios. El aire y las bolsas no van aquí: salen de la revisión */
+  equipo: string[]
+  /** Inactivo ante la SAT: no puede circular hasta que se active */
+  inactivo: boolean
+  soloEfectivo: boolean
+  /** Enlace del video, o vacío */
+  tiktok: string
+  /** Se enseña grande, antes de la lista */
+  destacado: boolean
+}
+
+export interface Foto {
+  id: string
+  /** La misma foto de anochecer, si se le hizo. Es la que ve el público */
+  noche: string | null
+}
+/** La que ve el público. */
+export const fotoVisible = (f: Foto) => f.noche ?? f.id
 
 // ------------------------------------------------------------------ Anotaciones (bitácora)
 
@@ -173,12 +206,16 @@ export const nombreCliente = (c: Pick<Cliente, 'nombres' | 'apellidos'>) => `${c
 export interface Vehiculo {
   id: string
   marca: string
+  /** Lo que la tarjeta de circulación llama línea: Corolla, Hilux */
   modelo: string
+  /** LE, TRD, EX… o vacía */
+  version: string
   anio: number
   carroceria: Carroceria
   placa: string
   modalidad: Modalidad
   ficha: FichaTecnica
+  publicacion: Publicacion
   fase: Fase
   /** Días desde la compra hasta la venta (o hasta hoy si no se ha vendido) */
   dias: number
@@ -203,7 +240,7 @@ export interface Vehiculo {
   proveedorId: string | null
 }
 
-export const nombreVehiculo = (v: Pick<Vehiculo, 'marca' | 'modelo' | 'anio'>) => `${v.marca} ${v.modelo} ${v.anio}`
+export const nombreVehiculo = (v: Pick<Vehiculo, 'marca' | 'modelo' | 'version' | 'anio'>) => [v.marca, v.modelo, v.version, v.anio].filter(Boolean).join(' ')
 
 export const DIA = 86_400_000
 

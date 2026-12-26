@@ -53,7 +53,7 @@ function Reporte() {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 print:hidden">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Reporte mensual</h1>
+          <h1 className="ancha text-2xl font-light sm:text-3xl">Reporte mensual</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Al descargar, elige «Guardar como PDF» en la ventana de impresión.
           </p>
@@ -106,7 +106,7 @@ function HojaMes({ data }: { data: ReporteMesData }) {
       <section className="mt-6 grid gap-6 sm:grid-cols-2 print:grid-cols-2">
         <div>
           <h3 className="text-sm text-muted-foreground">Ganancia del mes</h3>
-          <p className={cn('mt-1 text-kpi font-semibold', actual.ganancia < 0 && 'text-bad-text')}>{fmtQ(actual.ganancia)}</p>
+          <p className={cn('ancha mt-1 text-kpi font-light', actual.ganancia < 0 && 'text-bad-text')}>{fmtQ(actual.ganancia)}</p>
           <Cambio actual={actual.ganancia} anterior={anterior.ganancia} texto={`vs. ${mesAnterior}`} />
         </div>
         <dl className="self-end text-sm">
@@ -216,7 +216,7 @@ function BarrasMeses({ meses, actual }: { meses: ReporteMesData['meses']; actual
           <div key={m.mes} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[11px] whitespace-nowrap text-muted-foreground">{fmtQCorto(m.ganancia)}</span>
             <span
-              className={cn('w-full max-w-10 rounded-t-xs', m.mes === actual ? 'bg-brand-700 dark:bg-brand-400' : 'bg-brand-200 dark:bg-brand-900')}
+              className={cn('w-full max-w-10 rounded-t-xs', m.mes === actual ? 'bg-series-2' : 'bg-series-1')}
               style={{ height: `${(Math.max(0, m.ganancia) / max) * 100 * 0.8}%` }}
             />
           </div>
