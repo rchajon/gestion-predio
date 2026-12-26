@@ -8,18 +8,24 @@ import { migrar } from './migraciones.ts'
 
 const ENV = path.join(RAIZ, '.env')
 
-export async function preguntar(texto: string) {
+async function leer(texto: string) {
   const consola = createInterface({ input: process.stdin, output: process.stdout })
   const respuesta = await consola.question(texto).catch(() => process.exit(130)) // Ctrl + C
   consola.close()
-  return respuesta.trim()
+  return respuesta
+}
+
+export const preguntar = async (texto: string) => (await leer(texto)).trim()
+
+/** La respuesta se borra de la pantalla para que no salga en una captura. */
+export async function preguntarSecreto(texto: string) {
+  const respuesta = await leer(texto)
+  if (process.stdout.isTTY) process.stdout.write(`\x1b[${Math.ceil((texto.length + respuesta.length) / process.stdout.columns)}A\x1b[J${texto}recibida\n`)
+  return respuesta
 }
 
 async function pedirDireccion() {
-  const pregunta = 'Pega la dirección que da Neon en «Connect»: '
-  const pegada = await preguntar(pregunta)
-  // Trae la clave de la base: se borra de la pantalla para que no salga en una captura.
-  if (process.stdout.isTTY) process.stdout.write(`\x1b[${Math.ceil((pregunta.length + pegada.length) / process.stdout.columns)}A\x1b[J${pregunta}recibida\n`)
+  const pegada = (await preguntarSecreto('Pega la dirección que da Neon en «Connect»: ')).trim()
   // Neon también la ofrece como comando: psql 'postgresql://…'
   const direccion = pegada.replace(/^psql\s+/, '').replace(/^['"]|['"]$/g, '')
   if (!/^postgres(ql)?:\/\/[^:]+:[^@]+@[^/]+\/.+/.test(direccion)) {

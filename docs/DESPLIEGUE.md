@@ -22,7 +22,7 @@ El programa hace esto, en orden:
 1. Pide la dirección de Neon y crea las tablas. Pégala solo ahí: trae la clave de la base.
 2. Pregunta si cargas los carros de muestra y si cualquiera puede entrar al panel a mirar. Los costos de la muestra son inventados, pero van junto a carros de verdad: si la vas a enseñar en público, lo prudente es responder que no a lo segundo.
 3. Abre el navegador para que autorices a Cloudflare. Tienes 2 minutos; si no alcanzan, vuelve a intentarlo.
-4. Publica, sube las fotos de muestra y enseña la dirección del sitio y tu clave.
+4. Publica, sube las fotos de muestra y enseña la dirección del sitio.
 
 La primera vez, Cloudflare pregunta en inglés por el nombre de tu cuenta en internet:
 
@@ -37,6 +37,16 @@ Mientras los datos sean de muestra, el sitio le pide a Google que no lo enseñe.
 La primera publicación agrega el `id` del almacén de fotos a `wrangler.jsonc`. No es un secreto: guárdalo en el repositorio.
 
 El archivo `.env` sí tiene claves. No se sube (`.gitignore` ya lo excluye) ni se comparte.
+
+## Entrar al panel
+
+El panel está en `/panel`. Las claves del README no sirven ahí, porque cualquiera las puede leer en GitHub: al publicar se creó una al azar para `dueno@ejemplo.com` y quedó en `.env`, en `CLAVE_MUESTRA`. Para poner la tuya:
+
+```
+npm run dueno
+```
+
+El programa enseña las cuentas que hay, pide la clave nueva y la borra de la pantalla. Sirve también si alguien falló ocho veces: puede entrar de una vez, sin esperar los 15 minutos.
 
 ## De la muestra al trabajo de verdad
 

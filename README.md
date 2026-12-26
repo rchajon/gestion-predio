@@ -77,10 +77,12 @@ npm run demo
 
 Abre http://localhost:8787 para el catálogo y http://localhost:8787/panel para el panel.
 
-| Cuenta local | Correo | Clave |
+| Cuenta | Correo | Clave |
 | --- | --- | --- |
 | Dueño | `dueno@ejemplo.com` | `ejemplo2027` |
 | Vendedora | `andrea@ejemplo.com` | `ejemplo2027` |
+
+Estas claves solo sirven en tu computadora. El panel del sitio en línea no es público.
 
 Los carros, sus fotos y sus precios son los que el predio publicó en su TikTok hasta el 25 de diciembre de 2026. **Los costos, las ventas y los clientes son inventados**, y los botones de WhatsApp escriben a un número de prueba (`whatsappPrueba`, en `scripts/vegas.ts`). Todo queda en la carpeta `.datos`; bórrala para empezar de nuevo.
 
@@ -93,7 +95,7 @@ Los carros, sus fotos y sus precios son los que el predio publicó en su TikTok 
 | `npm run verificar` | Tipos, compilación, estilo y pruebas |
 | `npm run desplegar` | Publicar en Cloudflare y Neon ([guía](docs/DESPLIEGUE.md)) |
 | `npm run migrar` | Aplicar en la base publicada los cambios de `base/` |
-| `npm run dueno` | Crear la cuenta del dueño o ponerle una clave nueva |
+| `npm run dueno` | Ponerle una clave nueva a una cuenta del panel, o crear la del dueño |
 | `npm run fotos https://…` | Volver a subir las fotos de muestra, si la subida se cortó |
 | `npm run importar carros.xlsx` | Lo mismo que «Traer tu lista de Excel» en Ajustes, desde la terminal |
 | `npm run suelta` | Una copia del catálogo que se abre sin servidor. No se conecta con el panel |

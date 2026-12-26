@@ -96,4 +96,4 @@ if (responde && sinFotos === 't' && process.env.CLAVE_MUESTRA) {
   console.log('\nSubiendo las fotos de muestra…')
   await subirFotos(sitio, DUENO.correo, process.env.CLAVE_MUESTRA, (van, de) => console.log(`  ${van} de ${de} carros`)).catch((e: Error) => console.error(`${e.message}\nEl resto quedó bien. Para intentarlo otra vez: npm run fotos ${sitio}`))
 }
-console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y vuelve a correr \`npm run desplegar\`${sinFotos === 't' ? ': así suben las fotos que faltan' : ''}.`)
+console.log(responde ? `\nListo.\n  Catálogo: ${sitio}\n  Panel:    ${sitio}/panel\n\nSi no recuerdas tu clave del panel, corre \`npm run dueno\`.\n` : `\nSe publicó en ${sitio}, pero todavía no responde. Espera unos minutos y vuelve a correr \`npm run desplegar\`${sinFotos === 't' ? ': así suben las fotos que faltan' : ''}.`)

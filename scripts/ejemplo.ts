@@ -12,6 +12,8 @@ import { PREDIO } from './vegas.ts'
 
 export const DUENO = { nombre: 'Dueño de ejemplo', correo: 'dueno@ejemplo.com' }
 const VENDEDORA = 'andrea@ejemplo.com'
+/** La de las cuentas en tu computadora. Está a la vista en el README, así que el sitio publicado usa otras. */
+export const CLAVE_LOCAL = 'ejemplo2027'
 
 const MOTORES: Record<string, string> = {
   Corolla: '1.8', Yaris: '1.5', RAV4: '2.5', Hilux: '2.5', Civic: '1.8', 'CR-V': '2.4', Fit: '1.5', '3': '2.0', Protegé: '1.6', Sentra: '1.8', Frontier: '2.5',

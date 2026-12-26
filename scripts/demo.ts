@@ -7,13 +7,12 @@ import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:net'
 import path from 'node:path'
 import { conectarLocal, RAIZ } from './conexion.ts'
-import { cargarEjemplo, DUENO } from './ejemplo.ts'
+import { cargarEjemplo, CLAVE_LOCAL, DUENO } from './ejemplo.ts'
 import { subirFotos } from './fotos.ts'
 import { migrar } from './migraciones.ts'
 import { abrirNeonLocal } from './neon-local.ts'
 
 const PUERTO = Number(process.env.PUERTO ?? 8787)
-const CLAVE = 'ejemplo2027'
 
 // Dos programas no pueden abrir la misma base a la vez: se revisa antes de tocarla.
 const ocupado = await new Promise<boolean>((r) => {
@@ -32,7 +31,7 @@ const [fila] = await base.consultar('select count(*) from app.usuarios')
 const nueva = fila[0] === '0'
 if (nueva) {
   console.log('Cargando los carros de muestra…')
-  await cargarEjemplo(base, { dueno: CLAVE, vendedora: CLAVE })
+  await cargarEjemplo(base, { dueno: CLAVE_LOCAL, vendedora: CLAVE_LOCAL })
 }
 
 // Las peticiones pasan una por una y con el usuario «api», con los mismos permisos que tendrá en internet.
@@ -73,14 +72,14 @@ for (let i = 0; i < 120; i++) {
 }
 if (nueva) {
   console.log('Subiendo sus fotos…')
-  await subirFotos(`http://127.0.0.1:${PUERTO}`, DUENO.correo, CLAVE)
+  await subirFotos(`http://127.0.0.1:${PUERTO}`, DUENO.correo, CLAVE_LOCAL)
 }
 console.log(`
   Catálogo público:  http://localhost:${PUERTO}
   Panel del predio:  http://localhost:${PUERTO}/panel
 
-  Entra como dueño:     dueno@ejemplo.com    clave: ${CLAVE}
-  O como vendedora:     andrea@ejemplo.com   clave: ${CLAVE}
+  Entra como dueño:     dueno@ejemplo.com    clave: ${CLAVE_LOCAL}
+  O como vendedora:     andrea@ejemplo.com   clave: ${CLAVE_LOCAL}
 
   Para terminar, presiona Ctrl + C.
 `)
